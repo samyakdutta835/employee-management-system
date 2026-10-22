@@ -1,75 +1,20 @@
-# YCTC Employee Management System
+# Employee Management System
 
-A single-organization employee management system for YCTC. Branch management is intentionally out of scope.
+PERN-stack employee management system using PostgreSQL, Express, React, and Node.js. The frontend uses JavaScript only (no TypeScript) and Tailwind CSS.
 
-## Stack
-- Frontend: React + Vite, React Router, Axios, Tailwind CSS 3, Lucide React, Recharts
-- Backend: Node.js + Express
-- Database: PostgreSQL + Prisma 6.19.0
-- Security foundations: bcryptjs, JWT, Zod, Helmet
-
-## Project layout
-- `client/` — React frontend
-- `server/` — Express API, Prisma schema, seed script
-
-## Prerequisites
-- Node.js 20+ (LTS recommended)
-- npm
-- PostgreSQL database (local or managed, e.g. Neon)
+## Planned features
+- Role-based access for proprietor, manager, and employee
+- Public registration requiring proprietor approval before activation
+- Employee directory and profile management
+- Web attendance with optional location verification
+- Leave requests, announcements, and reports
+- Light/dark theme toggle
+- Payroll deferred to a later phase
 
 ## Setup
+1. Install Node.js LTS and PostgreSQL.
+2. Run `npm install`, `npm install --prefix client`, and `npm install --prefix server`.
+3. Copy `server/.env.example` to `server/.env` and configure database URL and JWT secret.
+4. Run `npm run dev`.
 
-### 1. Configure the backend
-```bash
-cd server
-npm install
-copy .env.example .env
-```
-On macOS/Linux, use `cp .env.example .env` instead of `copy`.
-Edit `server/.env` and set `DATABASE_URL` and a long random `JWT_SECRET`.
-
-### 2. Set up the database
-```bash
-npx prisma format
-npx prisma validate
-npx prisma migrate dev --name init
-npx prisma generate
-npm run db:seed
-```
-
-### 3. Start the backend
-```bash
-npm run dev
-```
-API health check: `http://localhost:5000/api/health`
-
-### 4. Start the frontend (new terminal)
-```bash
-cd client
-npm install
-copy .env.example .env
-npm run dev
-```
-Open the Vite URL printed in the terminal, usually `http://localhost:5173`.
-
-## Initial role model
-- `PROPRIETOR`: full system control, including role/security settings
-- `SENIOR_EMPLOYEE`: operational management permissions
-- `EMPLOYEE`: self-service access to personal information, attendance, leave, payslips, announcements
-
-The initial seed script creates no default login and does not insert a hard-coded password. Create the first proprietor account through the secure setup flow added in the authentication phase.
-
-## Development phases
-1. Project setup and database
-2. Authentication and roles
-3. Employees and dashboard
-4. Attendance
-5. Leave management
-6. Salary and payroll
-7. Announcements and reports
-8. Testing and deployment
-
-## Important
-- Never commit `.env` files or real credentials.
-- Use backend authorization checks for every protected route; hiding frontend controls is not security.
-- Validate inputs and test backups before using the system for real office records.
+This is a starter scaffold; application features will be implemented phase by phase.
