@@ -1,69 +1,421 @@
-import { Users, CalendarCheck, ClipboardList, ShieldCheck, MoonStar } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  CircleHelp,
+  Clock3,
+  FileClock,
+  LayoutDashboard,
+  Menu,
+  MoonStar,
+  Settings2,
+  ShieldCheck,
+  Sun,
+  UsersRound,
+  UserRoundPlus,
+  X,
+} from 'lucide-react';
+import { getApiHealth } from './services/health.js';
+import { useTheme } from './context/ThemeContext.jsx';
 
-const features = [
-  { icon: Users, title: 'Employee directory', description: 'Manage employee profiles and access.' },
-  { icon: CalendarCheck, title: 'Attendance', description: 'Record check-in, check-out, and history.' },
-  { icon: ClipboardList, title: 'Leave management', description: 'Submit and review leave requests.' },
-  { icon: ShieldCheck, title: 'Role-based access', description: 'Separate permissions for each role.' },
+const sections = [
+  {
+    label: 'Workspace',
+    items: [
+      { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+      { id: 'people', label: 'People', icon: UsersRound, count: '34' },
+      { id: 'attendance', label: 'Attendance', icon: Clock3 },
+      { id: 'leave', label: 'Time off', icon: CalendarDays, count: '4' },
+    ],
+  },
+  {
+    label: 'Manage',
+    items: [
+      { id: 'approvals', label: 'Approvals', icon: FileClock, count: '3', attention: true },
+      { id: 'settings', label: 'Settings', icon: Settings2 },
+    ],
+  },
 ];
 
-export default function App() {
+const pages = {
+  overview: { title: 'Overview', eyebrow: 'Your workspace' },
+  people: { title: 'People', eyebrow: 'Workspace' },
+  attendance: { title: 'Attendance', eyebrow: 'Workspace' },
+  leave: { title: 'Time off', eyebrow: 'Workspace' },
+  approvals: { title: 'Approvals', eyebrow: 'Manage' },
+  settings: { title: 'Settings', eyebrow: 'Manage' },
+};
+
+const previewStats = [
+  { label: 'Total people', value: '34', note: 'Across your workspace', icon: UsersRound, tint: 'blue', trend: '4 this month', direction: 'up' },
+  { label: 'Present today', value: '29', note: '85% of your team', icon: Check, tint: 'green', trend: 'On track', direction: 'up' },
+  { label: 'On time off', value: '2', note: 'Out of office today', icon: CalendarDays, tint: 'amber', trend: '2 out today', direction: 'down' },
+  { label: 'Needs review', value: '3', note: 'Requests awaiting you', icon: FileClock, tint: 'violet', trend: '3 pending', direction: 'up' },
+];
+
+const team = [
+  { name: 'Maya Chen', role: 'Product designer', initials: 'MC', color: 'bg-violet-100 text-violet-700 dark:bg-violet-400/15 dark:text-violet-300', status: 'In office', time: '9:02 AM' },
+  { name: 'Arjun Patel', role: 'Software engineer', initials: 'AP', color: 'bg-sky-100 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300', status: 'In office', time: '9:14 AM' },
+  { name: 'Sofia Rivera', role: 'People operations', initials: 'SR', color: 'bg-rose-100 text-rose-700 dark:bg-rose-400/15 dark:text-rose-300', status: 'Remote', time: '8:48 AM' },
+  { name: 'Noah Williams', role: 'Account manager', initials: 'NW', color: 'bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300', status: 'In office', time: '9:27 AM' },
+];
+
+const requests = [
+  { name: 'Ethan Brooks', detail: 'Annual leave · 3 days', initials: 'EB', color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300', when: 'Oct 28–30' },
+  { name: 'Priya Shah', detail: 'Sick leave · 1 day', initials: 'PS', color: 'bg-pink-100 text-pink-700 dark:bg-pink-400/15 dark:text-pink-300', when: 'Oct 27' },
+  { name: 'Leo Martin', detail: 'Annual leave · 2 days', initials: 'LM', color: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300', when: 'Nov 3–4' },
+];
+
+function getGreeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+function getDateLabel() {
+  return new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date());
+}
+
+function Brand() {
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <div className="mx-auto max-w-6xl px-5 py-12 sm:px-8">
-        <header className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="grid size-11 place-items-center rounded-2xl bg-indigo-600 text-white">
-              <Users size={22} />
-            </div>
-            <div>
-              <p className="font-semibold tracking-tight">OfficeHub</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Employee Management System</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            aria-label="Theme toggle placeholder"
-            className="rounded-xl border border-slate-200 p-2.5 text-slate-600 hover:bg-white dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-900"
-            title="Theme toggle will be implemented in a later step"
-          >
-            <MoonStar size={19} />
+    <a href="#overview" className="flex items-center gap-3 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+      <span className="grid size-10 place-items-center rounded-[14px] bg-gradient-to-br from-indigo-500 to-blue-600 text-white shadow-lg shadow-indigo-500/20">
+        <UsersRound size={20} strokeWidth={2.4} />
+      </span>
+      <span>
+        <span className="block text-[17px] font-bold tracking-[-0.04em] text-slate-950 dark:text-white">worklance</span>
+        <span className="-mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.15em] text-slate-400">People, in sync</span>
+      </span>
+    </a>
+  );
+}
+
+function Sidebar({ activePage, onNavigate, mobileOpen, onClose }) {
+  return (
+    <>
+      {mobileOpen && <button className="fixed inset-0 z-40 bg-slate-950/45 backdrop-blur-[2px] lg:hidden" aria-label="Close navigation" onClick={onClose} />}
+      <aside className={`fixed inset-y-0 left-0 z-50 flex w-[268px] flex-col border-r border-slate-200/80 bg-white px-4 pb-4 pt-5 transition-transform dark:border-slate-800 dark:bg-[#171b26] lg:translate-x-0 ${mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}>
+        <div className="flex items-center justify-between px-2">
+          <Brand />
+          <button className="grid size-9 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden" onClick={onClose} aria-label="Close navigation">
+            <X size={19} />
           </button>
-        </header>
+        </div>
 
-        <section className="mt-16 max-w-3xl">
-          <p className="inline-flex rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-sm font-medium text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950 dark:text-indigo-300">
-            Project scaffold ready to build
-          </p>
-          <h1 className="mt-5 text-4xl font-bold tracking-tight sm:text-5xl">
-            Your office, <span className="text-indigo-600 dark:text-indigo-400">organized.</span>
-          </h1>
-          <p className="mt-4 max-w-2xl text-lg leading-8 text-slate-600 dark:text-slate-300">
-            A secure workspace for employee records, attendance, and leave management.
-            We’ll implement each feature step by step.
-          </p>
-        </section>
+        <div className="mt-8 flex w-full items-center gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3 text-left dark:border-slate-700 dark:bg-slate-800/40">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white text-indigo-600 shadow-sm dark:bg-slate-700 dark:text-indigo-300">
+            <span className="size-2 rounded-full bg-emerald-500 ring-4 ring-emerald-500/10" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-xs font-semibold text-slate-800 dark:text-slate-100">Your workspace</span>
+            <span className="mt-0.5 block truncate text-[11px] text-slate-500 dark:text-slate-400">Single office</span>
+          </span>
+          <ChevronDown size={15} className="text-slate-400" />
+        </div>
 
-        <section className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {features.map(({ icon: Icon, title, description }) => (
-            <article key={title} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <div className="grid size-10 place-items-center rounded-xl bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                <Icon size={20} />
+        <nav aria-label="Main navigation" className="mt-8 flex-1 space-y-7 overflow-y-auto">
+          {sections.map((section) => (
+            <div key={section.label}>
+              <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.15em] text-slate-400">{section.label}</p>
+              <div className="space-y-1">
+                {section.items.map(({ id, label, icon: Icon, count, attention }) => {
+                  const active = activePage === id;
+                  return (
+                    <a
+                      key={id}
+                      href={`#${id}`}
+                      onClick={onNavigate}
+                      aria-current={active ? 'page' : undefined}
+                      className={`group flex h-10 items-center gap-3 rounded-xl px-3 text-[13px] font-medium transition ${active ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-400/10 dark:text-indigo-300' : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-white'}`}
+                    >
+                      <Icon size={17} strokeWidth={active ? 2.1 : 1.8} />
+                      <span className="flex-1">{label}</span>
+                      {count && <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${attention ? 'bg-rose-50 text-rose-600 dark:bg-rose-400/10 dark:text-rose-300' : 'text-slate-400 group-hover:text-slate-500'}`}>{count}</span>}
+                    </a>
+                  );
+                })}
               </div>
-              <h2 className="mt-4 font-semibold">{title}</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">{description}</p>
-            </article>
+            </div>
           ))}
-        </section>
+        </nav>
 
-        <section className="mt-8 rounded-2xl border border-dashed border-slate-300 p-6 dark:border-slate-700">
-          <h2 className="font-semibold">Next step</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">
-            We’ll connect the Express API to Neon PostgreSQL, learn Prisma models and migrations,
-            then implement registration approval and secure authentication.
-          </p>
-        </section>
+        <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50 to-blue-50/70 p-3.5 dark:border-indigo-400/10 dark:from-indigo-400/10 dark:to-blue-400/5">
+          <div className="flex items-center gap-2 text-indigo-700 dark:text-indigo-300">
+            <ShieldCheck size={15} />
+            <span className="text-[11px] font-semibold">Built for your team</span>
+          </div>
+          <p className="mt-1.5 text-[11px] leading-5 text-slate-600 dark:text-slate-400">One clear place for your people and everyday work.</p>
+        </div>
+
+        <div className="mt-4 flex items-center gap-3 border-t border-slate-100 px-2 pt-4 dark:border-slate-800">
+          <span className="grid size-9 place-items-center rounded-full bg-slate-900 text-xs font-bold text-white dark:bg-slate-700">W</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-xs font-semibold text-slate-800 dark:text-slate-100">Workspace admin</span>
+            <span className="mt-0.5 block text-[10px] text-slate-500 dark:text-slate-400">Admin preview</span>
+          </span>
+          <CircleHelp size={17} className="text-slate-400" aria-label="Help" />
+        </div>
+      </aside>
+    </>
+  );
+}
+
+function ApiStatus({ refreshKey, onRetry }) {
+  const [status, setStatus] = useState('checking');
+  useEffect(() => {
+    const controller = new AbortController();
+    setStatus('checking');
+    getApiHealth(controller.signal)
+      .then(() => setStatus('online'))
+      .catch((error) => {
+        if (error.name !== 'AbortError') setStatus('offline');
+      });
+    return () => controller.abort();
+  }, [refreshKey]);
+
+  const statusInfo = {
+    checking: { label: 'Connecting to API', color: 'bg-amber-500' },
+    online: { label: 'API connected', color: 'bg-emerald-500' },
+    offline: { label: 'API unavailable', color: 'bg-rose-500' },
+  }[status];
+
+  return (
+    <button type="button" onClick={onRetry} title="Retry API connection" className="inline-flex h-8 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-[11px] font-medium text-slate-600 transition hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:border-slate-600">
+      <span className={`size-1.5 rounded-full ${statusInfo.color} ${status === 'checking' ? 'animate-pulse' : ''}`} />
+      <span className="hidden sm:inline">{statusInfo.label}</span>
+      <span className="sm:hidden">API</span>
+    </button>
+  );
+}
+
+function Header({ page, onOpenMenu, theme, onToggleTheme, refreshKey, onRetryApi }) {
+  return (
+    <header className="sticky top-0 z-30 flex h-[70px] items-center justify-between border-b border-slate-200/80 bg-[#f7f8fc]/90 px-4 backdrop-blur-xl dark:border-slate-800 dark:bg-[#11151d]/90 sm:px-7 lg:px-9">
+      <div className="flex min-w-0 items-center gap-3">
+        <button onClick={onOpenMenu} className="grid size-9 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 lg:hidden" aria-label="Open navigation">
+          <Menu size={18} />
+        </button>
+        <div className="hidden items-center gap-2 text-xs text-slate-400 sm:flex">
+          <span>{page.eyebrow}</span><span className="text-slate-300 dark:text-slate-600">/</span>
+        </div>
+        <h1 className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{page.title}</h1>
       </div>
-    </main>
+
+      <div className="flex items-center gap-2 sm:gap-3">
+        <ApiStatus refreshKey={refreshKey} onRetry={onRetryApi} />
+        <span className="hidden h-6 w-px bg-slate-200 dark:bg-slate-700 sm:block" />
+        <button type="button" onClick={onToggleTheme} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} className="grid size-9 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+          {theme === 'dark' ? <Sun size={17} /> : <MoonStar size={17} />}
+        </button>
+        <span aria-label="Workspace profile" className="ml-1 grid size-8 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-blue-600 text-[11px] font-bold text-white ring-2 ring-white dark:ring-slate-800">WA</span>
+      </div>
+    </header>
+  );
+}
+
+function PreviewBanner() {
+  return (
+    <div className="mb-5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-blue-100 bg-blue-50/80 px-3.5 py-2.5 text-[11px] leading-5 text-blue-800 dark:border-blue-400/15 dark:bg-blue-400/[0.07] dark:text-blue-200">
+      <span className="rounded-md bg-blue-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-blue-700 dark:bg-blue-400/15 dark:text-blue-200">Preview</span>
+      <span>Dashboard figures and names are sample content while the database is being built.</span>
+    </div>
+  );
+}
+
+function StatCard({ stat }) {
+  const Icon = stat.icon;
+  const tints = {
+    blue: 'bg-blue-50 text-blue-600 dark:bg-blue-400/10 dark:text-blue-300',
+    green: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-400/10 dark:text-emerald-300',
+    amber: 'bg-amber-50 text-amber-600 dark:bg-amber-400/10 dark:text-amber-300',
+    violet: 'bg-violet-50 text-violet-600 dark:bg-violet-400/10 dark:text-violet-300',
+  };
+  const Trend = stat.direction === 'down' ? ArrowDownRight : ArrowUpRight;
+  return (
+    <article className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-slate-800 dark:bg-[#171c26] sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{stat.label}</p>
+          <p className="mt-2.5 text-[27px] font-semibold leading-none tracking-[-0.05em] text-slate-900 dark:text-white">{stat.value}</p>
+        </div>
+        <span className={`grid size-9 place-items-center rounded-xl ${tints[stat.tint]}`}><Icon size={17} /></span>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[10px] text-slate-400">{stat.note}</span>
+        <span className={`inline-flex items-center gap-0.5 text-[10px] font-medium ${stat.direction === 'down' ? 'text-amber-600 dark:text-amber-300' : 'text-emerald-600 dark:text-emerald-300'}`}><Trend size={12} />{stat.trend}</span>
+      </div>
+    </article>
+  );
+}
+
+function AttendanceChart() {
+  return (
+    <div className="relative mt-5 h-[186px] w-full">
+      <div className="absolute inset-0 flex flex-col justify-between pb-6 pt-2" aria-hidden="true">
+        {[0, 1, 2, 3].map((line) => <span key={line} className="border-t border-dashed border-slate-100 dark:border-slate-800" />)}
+      </div>
+      <svg viewBox="0 0 560 180" preserveAspectRatio="none" className="relative h-[155px] w-full overflow-visible" role="img" aria-label="Sample weekly attendance trend, generally increasing through Friday">
+        <defs>
+          <linearGradient id="attendance-fill" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor="#6366f1" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="#6366f1" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d="M0 112 C35 108 48 90 80 94 S135 112 160 87 S215 76 240 82 S295 94 320 66 S375 58 400 65 S455 70 480 43 S535 50 560 27 L560 180 L0 180 Z" fill="url(#attendance-fill)" />
+        <path d="M0 112 C35 108 48 90 80 94 S135 112 160 87 S215 76 240 82 S295 94 320 66 S375 58 400 65 S455 70 480 43 S535 50 560 27" fill="none" stroke="#6366f1" strokeWidth="3" strokeLinecap="round" />
+        <circle cx="560" cy="27" r="5" fill="#6366f1" stroke="white" strokeWidth="3" />
+      </svg>
+      <div className="absolute inset-x-0 bottom-0 flex justify-between text-[10px] font-medium text-slate-400"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+    </div>
+  );
+}
+
+function Dashboard({ onNavigate }) {
+  return (
+    <div className="mx-auto max-w-[1480px]">
+      <PreviewBanner />
+      <section className="relative mb-6 overflow-hidden rounded-[22px] border border-indigo-100/80 bg-gradient-to-r from-[#eef1ff] via-[#f2f5ff] to-[#eef8ff] px-5 py-5 dark:border-indigo-400/10 dark:from-[#20243a] dark:via-[#1b2232] dark:to-[#192934] sm:px-7 sm:py-6">
+        <div className="pointer-events-none absolute -right-10 -top-24 size-64 rounded-full border-[34px] border-white/40 dark:border-white/[0.025]" />
+        <div className="pointer-events-none absolute right-[17%] top-[-5.5rem] size-52 rounded-full border border-indigo-300/25 dark:border-indigo-300/10" />
+        <div className="relative flex flex-wrap items-center justify-between gap-5">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-300">{getDateLabel()}</p>
+            <h2 className="mt-2 text-[25px] font-semibold tracking-[-0.045em] text-slate-900 dark:text-white sm:text-[29px]">{getGreeting()}, team <span aria-hidden="true">✦</span></h2>
+            <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">Here’s what’s happening across your workspace today.</p>
+          </div>
+          <a href="#people" onClick={onNavigate} className="inline-flex h-10 items-center gap-2 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-md shadow-indigo-600/20 transition hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900">
+            <UserRoundPlus size={15} /> Add a teammate <ArrowRight size={14} />
+          </a>
+        </div>
+      </section>
+
+      <section aria-label="Workspace summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {previewStats.map((stat) => <StatCard key={stat.label} stat={stat} />)}
+      </section>
+
+      <section className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(300px,0.85fr)]">
+        <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-slate-800 dark:bg-[#171c26] sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Attendance overview</h3>
+              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">People checked in this week</p>
+            </div>
+            <span className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-[10px] font-medium text-slate-600 dark:border-slate-700 dark:text-slate-300">This week <ChevronDown size={13} /></span>
+          </div>
+          <div className="mt-4 flex items-end gap-2"><span className="text-[25px] font-semibold tracking-[-0.05em] text-slate-900 dark:text-white">86%</span><span className="mb-1 inline-flex items-center gap-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-300"><ArrowUpRight size={12} /> 4.2%</span><span className="mb-1 text-[10px] text-slate-400">vs. last week</span></div>
+          <AttendanceChart />
+        </article>
+
+        <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-slate-800 dark:bg-[#171c26] sm:p-6">
+          <div className="flex items-start justify-between gap-3">
+            <div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Upcoming time off</h3><p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Planned absences this month</p></div>
+            <a href="#leave" onClick={onNavigate} className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white" aria-label="View time off"><ArrowRight size={16} /></a>
+          </div>
+          <div className="mt-5 space-y-4">
+            {requests.map((request, index) => (
+              <div key={request.name} className={`flex items-center gap-3 ${index !== 0 ? 'border-t border-slate-100 pt-4 dark:border-slate-800' : ''}`}>
+                <span className={`grid size-9 shrink-0 place-items-center rounded-full text-[10px] font-semibold ${request.color}`}>{request.initials}</span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-slate-800 dark:text-slate-100">{request.name}</span><span className="mt-1 block truncate text-[10px] text-slate-500 dark:text-slate-400">{request.detail}</span></span>
+                <span className="shrink-0 text-[10px] font-medium text-slate-500 dark:text-slate-400">{request.when}</span>
+              </div>
+            ))}
+          </div>
+          <a href="#leave" onClick={onNavigate} className="mt-5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-300">View time off calendar <ArrowRight size={13} /></a>
+        </article>
+      </section>
+
+      <section className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(300px,0.85fr)]">
+        <article className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-slate-800 dark:bg-[#171c26]">
+          <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-5 sm:px-6">
+            <div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Your team</h3><p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">A quick look at today</p></div>
+            <a href="#people" onClick={onNavigate} className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-300">View directory <ArrowRight size={13} /></a>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[540px] text-left">
+              <thead><tr className="border-y border-slate-100 text-[9px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:border-slate-800"><th className="px-5 py-2.5 font-semibold sm:px-6">Name</th><th className="px-3 py-2.5 font-semibold">Status</th><th className="px-3 py-2.5 font-semibold">Check in</th></tr></thead>
+              <tbody>{team.map((person) => (
+                <tr key={person.name} className="border-b border-slate-50 last:border-0 dark:border-slate-800/70">
+                  <td className="px-5 py-3 sm:px-6"><div className="flex items-center gap-2.5"><span className={`grid size-8 shrink-0 place-items-center rounded-full text-[9px] font-semibold ${person.color}`}>{person.initials}</span><span><span className="block text-[11px] font-semibold text-slate-800 dark:text-slate-100">{person.name}</span><span className="mt-0.5 block text-[9px] text-slate-500 dark:text-slate-400">{person.role}</span></span></div></td>
+                  <td className="px-3 py-3"><span className="inline-flex items-center gap-1.5 text-[10px] text-slate-600 dark:text-slate-300"><span className={`size-1.5 rounded-full ${person.status === 'Remote' ? 'bg-blue-500' : 'bg-emerald-500'}`} />{person.status}</span></td>
+                  <td className="px-3 py-3 text-[10px] text-slate-500 dark:text-slate-400">{person.time}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </article>
+
+        <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-slate-800 dark:bg-[#171c26] sm:p-6">
+          <div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Needs your review</h3><p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">A few things to take a look at</p></div><span className="grid size-7 place-items-center rounded-lg bg-rose-50 text-[10px] font-bold text-rose-600 dark:bg-rose-400/10 dark:text-rose-300">3</span></div>
+          <div className="mt-4 space-y-2.5">
+            {[
+              { title: 'Time off request', sub: 'Ethan Brooks · 3 days', icon: CalendarDays, tint: 'text-amber-600 bg-amber-50 dark:text-amber-300 dark:bg-amber-400/10' },
+              { title: 'Profile update', sub: 'Sofia Rivera · Contact details', icon: UsersRound, tint: 'text-blue-600 bg-blue-50 dark:text-blue-300 dark:bg-blue-400/10' },
+              { title: 'Time off request', sub: 'Priya Shah · 1 day', icon: CalendarDays, tint: 'text-violet-600 bg-violet-50 dark:text-violet-300 dark:bg-violet-400/10' },
+            ].map(({ title, sub, icon: Icon, tint }) => <a key={`${title}-${sub}`} href="#approvals" onClick={onNavigate} className="flex items-center gap-3 rounded-xl border border-slate-100 p-2.5 transition hover:border-slate-200 hover:bg-slate-50/70 dark:border-slate-800 dark:hover:border-slate-700 dark:hover:bg-slate-800/40"><span className={`grid size-8 shrink-0 place-items-center rounded-lg ${tint}`}><Icon size={15} /></span><span className="min-w-0 flex-1"><span className="block text-[10px] font-semibold text-slate-800 dark:text-slate-100">{title}</span><span className="mt-0.5 block truncate text-[9px] text-slate-500 dark:text-slate-400">{sub}</span></span><ArrowRight size={13} className="text-slate-400" /></a>)}
+          </div>
+          <a href="#approvals" onClick={onNavigate} className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-300">Go to approvals <ArrowRight size={13} /></a>
+        </article>
+      </section>
+    </div>
+  );
+}
+
+const moduleInfo = {
+  people: { icon: UsersRound, phase: 'Phase 4', title: 'A thoughtful home for your people', description: 'The employee directory will bring profiles, contact details, role access, and team search together in one place.' },
+  attendance: { icon: Clock3, phase: 'Phase 5', title: 'A clear view of the workday', description: 'Check-ins, attendance history, office hours, and authorized corrections will live here.' },
+  leave: { icon: CalendarDays, phase: 'Phase 6', title: 'Time off, without the back and forth', description: 'Employees will request leave here, while reviewers can track decisions and upcoming absences.' },
+  approvals: { icon: FileClock, phase: 'Phases 3–6', title: 'The right requests, in one queue', description: 'Pending registrations and office requests will be routed here according to each person’s permissions.' },
+  settings: { icon: Settings2, phase: 'Phase 7', title: 'Make Worklance fit your office', description: 'Office hours, holidays, shared policies, and other agreed operating details will be configured here.' },
+};
+
+function ModulePlaceholder({ page, onBack }) {
+  const info = moduleInfo[page];
+  const Icon = info.icon;
+  return (
+    <div className="mx-auto flex min-h-[calc(100vh-150px)] max-w-3xl items-center justify-center py-10">
+      <section className="w-full rounded-[24px] border border-slate-200/80 bg-white px-7 py-10 text-center shadow-[0_4px_20px_rgba(15,23,42,0.035)] dark:border-slate-800 dark:bg-[#171c26] sm:px-12 sm:py-14">
+        <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-400/10 dark:text-indigo-300"><Icon size={24} /></span>
+        <p className="mt-6 text-[10px] font-bold uppercase tracking-[0.16em] text-indigo-600 dark:text-indigo-300">Coming in {info.phase}</p>
+        <h2 className="mx-auto mt-2 max-w-lg text-2xl font-semibold tracking-[-0.04em] text-slate-900 dark:text-white">{info.title}</h2>
+        <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-slate-500 dark:text-slate-400">{info.description}</p>
+        <button type="button" onClick={onBack} className="mt-7 inline-flex h-10 items-center gap-2 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white transition hover:bg-indigo-700"><LayoutDashboard size={15} /> Back to overview</button>
+      </section>
+    </div>
+  );
+}
+
+export default function App() {
+  const { theme, toggleTheme } = useTheme();
+  const [activePage, setActivePage] = useState(() => window.location.hash.slice(1) || 'overview');
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [apiRefreshKey, setApiRefreshKey] = useState(0);
+
+  useEffect(() => {
+    const updatePage = () => setActivePage(window.location.hash.slice(1) || 'overview');
+    window.addEventListener('hashchange', updatePage);
+    return () => window.removeEventListener('hashchange', updatePage);
+  }, []);
+
+  const closeMobileNav = useCallback(() => setMobileOpen(false), []);
+  const navigateToOverview = useCallback(() => { window.location.hash = 'overview'; }, []);
+  const page = pages[activePage] ?? pages.overview;
+
+  return (
+    <div className="min-h-screen bg-[#f7f8fc] text-slate-900 antialiased transition-colors dark:bg-[#11151d] dark:text-slate-100">
+      <Sidebar activePage={activePage} onNavigate={closeMobileNav} mobileOpen={mobileOpen} onClose={closeMobileNav} />
+      <div className="min-h-screen lg:pl-[268px]">
+        <Header page={page} onOpenMenu={() => setMobileOpen(true)} theme={theme} onToggleTheme={toggleTheme} refreshKey={apiRefreshKey} onRetryApi={() => setApiRefreshKey((key) => key + 1)} />
+        <main className="px-4 pb-10 pt-5 sm:px-7 sm:pt-7 lg:px-9 lg:pt-8">
+          {activePage === 'overview' || !pages[activePage]
+            ? <Dashboard onNavigate={closeMobileNav} />
+            : <ModulePlaceholder page={activePage} onBack={navigateToOverview} />}
+        </main>
+      </div>
+    </div>
   );
 }

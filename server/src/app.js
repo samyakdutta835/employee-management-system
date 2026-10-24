@@ -11,7 +11,7 @@ app.use(express.json({ limit: '1mb' }));
 app.use(morgan('dev'));
 
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', message: 'Employee Management API is running' });
+  res.json({ status: 'ok', message: 'Worklance API is running' });
 });
 
 app.use((_req, res) => {
