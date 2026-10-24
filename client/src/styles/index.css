@@ -4,6 +4,27 @@
 
 @theme {
   --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  --color-forest-50: #f1f6f0;
+  --color-forest-100: #e0ebe0;
+  --color-forest-200: #c4d8c6;
+  --color-forest-300: #9fbea3;
+  --color-forest-400: #75a17f;
+  --color-forest-500: #568462;
+  --color-forest-600: #416c50;
+  --color-forest-700: #34583f;
+  --color-forest-800: #2b4735;
+  --color-forest-900: #243b2d;
+  --color-forest-950: #15271d;
+
+  --color-copper-50: #fbf3ed;
+  --color-copper-100: #f3e2d5;
+  --color-copper-200: #e8c6ad;
+  --color-copper-300: #d8a17d;
+  --color-copper-400: #c98258;
+  --color-copper-500: #b56a42;
+  --color-copper-600: #975239;
+  --color-copper-700: #793f31;
 }
 
 :root {
@@ -13,7 +34,7 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-optical-sizing: auto;
-  background: #f7f8fc;
+  background: #f6f4ed;
 }
 
 html {
@@ -23,13 +44,27 @@ html {
 }
 
 html.dark {
-  background-color: #000;
+  background-color: #000000;
 }
 
 body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
+}
+
+.app-shell {
+  background:
+    radial-gradient(circle at 96% 0%, rgba(53, 116, 90, 0.07), transparent 28rem),
+    radial-gradient(circle at 16% 100%, rgba(181, 106, 66, 0.035), transparent 30rem),
+    #f6f4ed;
+}
+
+.dark .app-shell {
+  background:
+    radial-gradient(circle at 96% 0%, rgba(82, 145, 106, 0.12), transparent 30rem),
+    radial-gradient(circle at 15% 100%, rgba(181, 106, 66, 0.035), transparent 28rem),
+    #000000;
 }
 
 button,
@@ -42,6 +77,6 @@ button {
 }
 
 ::selection {
-  color: #312e81;
-  background: #c7d2fe;
+  color: #173d2d;
+  background: #d9eddf;
 }

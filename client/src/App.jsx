@@ -51,23 +51,23 @@ const pages = {
 };
 
 const previewStats = [
-  { label: 'Total people', value: '34', note: 'Across your workspace', icon: UsersRound, tint: 'blue', trend: '4 this month', direction: 'up' },
+  { label: 'Total people', value: '34', note: 'Across your workspace', icon: UsersRound, tint: 'forest', trend: '4 this month', direction: 'up' },
   { label: 'Present today', value: '29', note: '85% of your team', icon: Check, tint: 'green', trend: 'On track', direction: 'up' },
   { label: 'On time off', value: '2', note: 'Out of office today', icon: CalendarDays, tint: 'amber', trend: '2 out today', direction: 'down' },
-  { label: 'Needs review', value: '3', note: 'Requests awaiting you', icon: FileClock, tint: 'violet', trend: '3 pending', direction: 'up' },
+  { label: 'Needs review', value: '3', note: 'Requests awaiting you', icon: FileClock, tint: 'rose', trend: '3 pending', direction: 'up' },
 ];
 
 const team = [
-  { name: 'Maya Chen', role: 'Product designer', initials: 'MC', color: 'bg-violet-100 text-violet-700 dark:bg-black dark:text-violet-300 dark:ring-1 dark:ring-white/10', status: 'In office', time: '9:02 AM' },
-  { name: 'Arjun Patel', role: 'Software engineer', initials: 'AP', color: 'bg-sky-100 text-sky-700 dark:bg-black dark:text-sky-300 dark:ring-1 dark:ring-white/10', status: 'In office', time: '9:14 AM' },
-  { name: 'Sofia Rivera', role: 'People operations', initials: 'SR', color: 'bg-rose-100 text-rose-700 dark:bg-black dark:text-rose-300 dark:ring-1 dark:ring-white/10', status: 'Remote', time: '8:48 AM' },
-  { name: 'Noah Williams', role: 'Account manager', initials: 'NW', color: 'bg-amber-100 text-amber-700 dark:bg-black dark:text-amber-300 dark:ring-1 dark:ring-white/10', status: 'In office', time: '9:27 AM' },
+  { name: 'Maya Chen', role: 'Product designer', initials: 'MC', color: 'bg-violet-100 text-violet-700 dark:bg-[#0b0d0c] dark:text-violet-300 dark:ring-1 dark:ring-white/10', status: 'In office', time: '9:02 AM' },
+  { name: 'Arjun Patel', role: 'Software engineer', initials: 'AP', color: 'bg-sky-100 text-sky-700 dark:bg-[#0b0d0c] dark:text-sky-300 dark:ring-1 dark:ring-white/10', status: 'In office', time: '9:14 AM' },
+  { name: 'Sofia Rivera', role: 'People operations', initials: 'SR', color: 'bg-rose-100 text-rose-700 dark:bg-[#0b0d0c] dark:text-rose-300 dark:ring-1 dark:ring-white/10', status: 'Remote', time: '8:48 AM' },
+  { name: 'Noah Williams', role: 'Account manager', initials: 'NW', color: 'bg-amber-100 text-amber-700 dark:bg-[#0b0d0c] dark:text-amber-300 dark:ring-1 dark:ring-white/10', status: 'In office', time: '9:27 AM' },
 ];
 
 const requests = [
-  { name: 'Ethan Brooks', detail: 'Annual leave · 3 days', initials: 'EB', color: 'bg-emerald-100 text-emerald-700 dark:bg-black dark:text-emerald-300 dark:ring-1 dark:ring-white/10', when: 'Oct 28–30' },
-  { name: 'Priya Shah', detail: 'Sick leave · 1 day', initials: 'PS', color: 'bg-pink-100 text-pink-700 dark:bg-black dark:text-pink-300 dark:ring-1 dark:ring-white/10', when: 'Oct 27' },
-  { name: 'Leo Martin', detail: 'Annual leave · 2 days', initials: 'LM', color: 'bg-indigo-100 text-indigo-700 dark:bg-black dark:text-indigo-300 dark:ring-1 dark:ring-white/10', when: 'Nov 3–4' },
+  { name: 'Ethan Brooks', detail: 'Annual leave · 3 days', initials: 'EB', color: 'bg-emerald-100 text-emerald-700 dark:bg-[#0b0d0c] dark:text-emerald-300 dark:ring-1 dark:ring-white/10', when: 'Oct 28–30' },
+  { name: 'Priya Shah', detail: 'Sick leave · 1 day', initials: 'PS', color: 'bg-pink-100 text-pink-700 dark:bg-[#0b0d0c] dark:text-pink-300 dark:ring-1 dark:ring-white/10', when: 'Oct 27' },
+  { name: 'Leo Martin', detail: 'Annual leave · 2 days', initials: 'LM', color: 'bg-forest-100 text-forest-800 dark:bg-[#0b0d0c] dark:text-forest-300 dark:ring-1 dark:ring-white/10', when: 'Nov 3–4' },
 ];
 
 function getGreeting() {
@@ -83,8 +83,8 @@ function getDateLabel() {
 
 function Brand() {
   return (
-    <a href="#overview" className="flex items-center gap-3 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
-      <span className="grid size-10 place-items-center rounded-[14px] bg-gradient-to-br from-indigo-500 to-blue-600 text-white shadow-lg shadow-indigo-500/20">
+    <a href="#overview" className="flex items-center gap-3 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-forest-500">
+      <span className="grid size-10 place-items-center rounded-[14px] bg-forest-800 text-white shadow-lg shadow-forest-800/20">
         <UsersRound size={20} strokeWidth={2.4} />
       </span>
       <span>
@@ -99,7 +99,7 @@ function Sidebar({ activePage, onNavigate, mobileOpen, onClose }) {
   return (
     <>
       {mobileOpen && <button className="fixed inset-0 z-40 bg-slate-950/45 backdrop-blur-[2px] lg:hidden" aria-label="Close navigation" onClick={onClose} />}
-      <aside className={`fixed inset-y-0 left-0 z-50 flex w-[268px] flex-col border-r border-slate-200/80 bg-white px-4 pb-4 pt-5 transition-transform dark:border-white/10 dark:bg-black lg:translate-x-0 ${mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}>
+      <aside className={`fixed inset-y-0 left-0 z-50 flex w-[268px] flex-col border-r border-slate-200/80 bg-white px-4 pb-4 pt-5 transition-transform dark:border-white/10 dark:bg-[#0b0d0c] lg:translate-x-0 ${mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}>
         <div className="flex items-center justify-between px-2">
           <Brand />
           <button className="grid size-9 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-white/[0.06] lg:hidden" onClick={onClose} aria-label="Close navigation">
@@ -107,8 +107,8 @@ function Sidebar({ activePage, onNavigate, mobileOpen, onClose }) {
           </button>
         </div>
 
-        <div className="mt-8 flex w-full items-center gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3 text-left dark:border-white/10 dark:bg-black">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white text-indigo-600 shadow-sm dark:bg-black dark:text-indigo-300">
+        <div className="mt-8 flex w-full items-center gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3 text-left dark:border-white/10 dark:bg-[#0b0d0c]">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white text-forest-800 shadow-sm dark:bg-[#0b0d0c] dark:text-forest-300">
             <span className="size-2 rounded-full bg-emerald-500 ring-4 ring-emerald-500/10" />
           </span>
           <span className="min-w-0 flex-1">
@@ -131,11 +131,11 @@ function Sidebar({ activePage, onNavigate, mobileOpen, onClose }) {
                       href={`#${id}`}
                       onClick={onNavigate}
                       aria-current={active ? 'page' : undefined}
-                      className={`group flex h-10 items-center gap-3 rounded-xl px-3 text-[13px] font-medium transition ${active ? 'bg-indigo-50 text-indigo-700 dark:bg-black dark:text-indigo-300 dark:ring-1 dark:ring-indigo-400/30' : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-white'}`}
+                      className={`group flex h-10 items-center gap-3 rounded-xl px-3 text-[13px] font-medium transition ${active ? 'bg-forest-50 text-forest-950 dark:bg-forest-300/10 dark:text-forest-200 dark:ring-1 dark:ring-forest-300/20' : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-white'}`}
                     >
                       <Icon size={17} strokeWidth={active ? 2.1 : 1.8} />
                       <span className="flex-1">{label}</span>
-                      {count && <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${attention ? 'bg-rose-50 text-rose-600 dark:bg-black dark:text-rose-300 dark:ring-1 dark:ring-white/10' : 'text-slate-400 group-hover:text-slate-500'}`}>{count}</span>}
+                      {count && <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${attention ? 'bg-rose-50 text-rose-600 dark:bg-[#0b0d0c] dark:text-rose-300 dark:ring-1 dark:ring-white/10' : 'text-slate-400 group-hover:text-slate-500'}`}>{count}</span>}
                     </a>
                   );
                 })}
@@ -144,8 +144,8 @@ function Sidebar({ activePage, onNavigate, mobileOpen, onClose }) {
           ))}
         </nav>
 
-        <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50 to-blue-50/70 p-3.5 dark:border-white/10 dark:from-black dark:to-black">
-          <div className="flex items-center gap-2 text-indigo-700 dark:text-indigo-300">
+        <div className="rounded-2xl border border-forest-200 bg-gradient-to-br from-forest-50 to-amber-50/70 p-3.5 dark:border-white/10 dark:from-[#0b0d0c] dark:to-[#0b0d0c]">
+          <div className="flex items-center gap-2 text-forest-900 dark:text-forest-300">
             <ShieldCheck size={15} />
             <span className="text-[11px] font-semibold">Built for your team</span>
           </div>
@@ -153,7 +153,7 @@ function Sidebar({ activePage, onNavigate, mobileOpen, onClose }) {
         </div>
 
         <div className="mt-4 flex items-center gap-3 border-t border-slate-100 px-2 pt-4 dark:border-white/10">
-          <span className="grid size-9 place-items-center rounded-full bg-slate-900 text-xs font-bold text-white dark:bg-black dark:ring-1 dark:ring-white/15">W</span>
+          <span className="grid size-9 place-items-center rounded-full bg-slate-900 text-xs font-bold text-white dark:bg-[#0b0d0c] dark:ring-1 dark:ring-white/15">W</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-xs font-semibold text-slate-800 dark:text-slate-100">Workspace admin</span>
             <span className="mt-0.5 block text-[10px] text-slate-500 dark:text-slate-400">Admin preview</span>
@@ -185,7 +185,7 @@ function ApiStatus({ refreshKey, onRetry }) {
   }[status];
 
   return (
-    <button type="button" onClick={onRetry} title="Retry API connection" className="inline-flex h-8 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-[11px] font-medium text-slate-600 transition hover:border-slate-300 dark:border-white/10 dark:bg-black dark:text-slate-300 dark:hover:border-white/20">
+    <button type="button" onClick={onRetry} title="Retry API connection" className="inline-flex h-8 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-[11px] font-medium text-slate-600 transition hover:border-slate-300 dark:border-white/10 dark:bg-[#0b0d0c] dark:text-slate-300 dark:hover:border-white/20">
       <span className={`size-1.5 rounded-full ${statusInfo.color} ${status === 'checking' ? 'animate-pulse' : ''}`} />
       <span className="hidden sm:inline">{statusInfo.label}</span>
       <span className="sm:hidden">API</span>
@@ -195,9 +195,9 @@ function ApiStatus({ refreshKey, onRetry }) {
 
 function Header({ page, onOpenMenu, theme, onToggleTheme, refreshKey, onRetryApi }) {
   return (
-    <header className="sticky top-0 z-30 flex h-[70px] items-center justify-between border-b border-slate-200/80 bg-[#f7f8fc]/90 px-4 backdrop-blur-xl dark:border-white/10 dark:bg-black/90 sm:px-7 lg:px-9">
+    <header className="sticky top-0 z-30 flex h-[70px] items-center justify-between border-b border-slate-200/80 bg-[#f6f4ed]/90 px-4 backdrop-blur-xl dark:border-white/10 dark:bg-[#000000]/90 sm:px-7 lg:px-9">
       <div className="flex min-w-0 items-center gap-3">
-        <button onClick={onOpenMenu} className="grid size-9 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-black dark:text-slate-300 lg:hidden" aria-label="Open navigation">
+        <button onClick={onOpenMenu} className="grid size-9 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-[#0b0d0c] dark:text-slate-300 lg:hidden" aria-label="Open navigation">
           <Menu size={18} />
         </button>
         <div className="hidden items-center gap-2 text-xs text-slate-400 sm:flex">
@@ -209,10 +209,10 @@ function Header({ page, onOpenMenu, theme, onToggleTheme, refreshKey, onRetryApi
       <div className="flex items-center gap-2 sm:gap-3">
         <ApiStatus refreshKey={refreshKey} onRetry={onRetryApi} />
         <span className="hidden h-6 w-px bg-slate-200 dark:bg-white/10 sm:block" />
-        <button type="button" onClick={onToggleTheme} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} className="grid size-9 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:bg-black dark:text-slate-300 dark:hover:bg-white/[0.08]">
+        <button type="button" onClick={onToggleTheme} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} className="grid size-9 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b0d0c] dark:text-slate-300 dark:hover:bg-white/[0.08]">
           {theme === 'dark' ? <Sun size={17} /> : <MoonStar size={17} />}
         </button>
-        <span aria-label="Workspace profile" className="ml-1 grid size-8 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-blue-600 text-[11px] font-bold text-white ring-2 ring-white dark:ring-slate-800">WA</span>
+        <span aria-label="Workspace profile" className="ml-1 grid size-8 place-items-center rounded-full bg-forest-100 text-[11px] font-bold text-forest-900 ring-2 ring-white dark:bg-forest-300/15 dark:text-forest-200 dark:ring-[#000000]">WA</span>
       </div>
     </header>
   );
@@ -220,8 +220,8 @@ function Header({ page, onOpenMenu, theme, onToggleTheme, refreshKey, onRetryApi
 
 function PreviewBanner() {
   return (
-    <div className="mb-5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-blue-100 bg-blue-50/80 px-3.5 py-2.5 text-[11px] leading-5 text-blue-800 dark:border-white/10 dark:bg-black dark:text-blue-200">
-      <span className="rounded-md bg-blue-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-blue-700 dark:bg-black dark:text-blue-200 dark:ring-1 dark:ring-white/10">Preview</span>
+    <div className="mb-5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-forest-200 bg-forest-50/80 px-3.5 py-2.5 text-[11px] leading-5 text-forest-950 dark:border-white/10 dark:bg-[#0b0d0c] dark:text-forest-200">
+      <span className="rounded-md bg-forest-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-forest-900 dark:bg-[#0b0d0c] dark:text-forest-200 dark:ring-1 dark:ring-white/10">Preview</span>
       <span>Dashboard figures and names are sample content while the database is being built.</span>
     </div>
   );
@@ -230,14 +230,14 @@ function PreviewBanner() {
 function StatCard({ stat }) {
   const Icon = stat.icon;
   const tints = {
-    blue: 'bg-blue-50 text-blue-600 dark:bg-black dark:text-blue-300 dark:ring-1 dark:ring-white/10',
-    green: 'bg-emerald-50 text-emerald-600 dark:bg-black dark:text-emerald-300 dark:ring-1 dark:ring-white/10',
-    amber: 'bg-amber-50 text-amber-600 dark:bg-black dark:text-amber-300 dark:ring-1 dark:ring-white/10',
-    violet: 'bg-violet-50 text-violet-600 dark:bg-black dark:text-violet-300 dark:ring-1 dark:ring-white/10',
+    forest: 'bg-forest-50 text-forest-800 dark:bg-[#0b0d0c] dark:text-forest-300 dark:ring-1 dark:ring-white/10',
+    green: 'bg-emerald-50 text-emerald-600 dark:bg-[#0b0d0c] dark:text-emerald-300 dark:ring-1 dark:ring-white/10',
+    amber: 'bg-amber-50 text-amber-600 dark:bg-[#0b0d0c] dark:text-amber-300 dark:ring-1 dark:ring-white/10',
+    rose: 'bg-rose-50 text-rose-600 dark:bg-[#0b0d0c] dark:text-rose-300 dark:ring-1 dark:ring-white/10',
   };
   const Trend = stat.direction === 'down' ? ArrowDownRight : ArrowUpRight;
   return (
-    <article className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-white/10 dark:bg-black sm:p-5">
+    <article className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-white/10 dark:bg-[#0b0d0c] sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{stat.label}</p>
@@ -262,13 +262,13 @@ function AttendanceChart() {
       <svg viewBox="0 0 560 180" preserveAspectRatio="none" className="relative h-[155px] w-full overflow-visible" role="img" aria-label="Sample weekly attendance trend, generally increasing through Friday">
         <defs>
           <linearGradient id="attendance-fill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="#6366f1" stopOpacity="0.18" />
-            <stop offset="100%" stopColor="#6366f1" stopOpacity="0" />
+            <stop offset="0%" stopColor="#35745a" stopOpacity="0.2" />
+            <stop offset="100%" stopColor="#35745a" stopOpacity="0" />
           </linearGradient>
         </defs>
         <path d="M0 112 C35 108 48 90 80 94 S135 112 160 87 S215 76 240 82 S295 94 320 66 S375 58 400 65 S455 70 480 43 S535 50 560 27 L560 180 L0 180 Z" fill="url(#attendance-fill)" />
-        <path d="M0 112 C35 108 48 90 80 94 S135 112 160 87 S215 76 240 82 S295 94 320 66 S375 58 400 65 S455 70 480 43 S535 50 560 27" fill="none" stroke="#6366f1" strokeWidth="3" strokeLinecap="round" />
-        <circle cx="560" cy="27" r="5" fill="#6366f1" stroke="white" strokeWidth="3" />
+        <path d="M0 112 C35 108 48 90 80 94 S135 112 160 87 S215 76 240 82 S295 94 320 66 S375 58 400 65 S455 70 480 43 S535 50 560 27" fill="none" stroke="#35745a" strokeWidth="3" strokeLinecap="round" />
+        <circle cx="560" cy="27" r="5" fill="#35745a" stroke="white" strokeWidth="3" />
       </svg>
       <div className="absolute inset-x-0 bottom-0 flex justify-between text-[10px] font-medium text-slate-400"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
     </div>
@@ -279,16 +279,16 @@ function Dashboard({ onNavigate }) {
   return (
     <div className="mx-auto max-w-[1480px]">
       <PreviewBanner />
-      <section className="relative mb-6 overflow-hidden rounded-[22px] border border-indigo-100/80 bg-gradient-to-r from-[#eef1ff] via-[#f2f5ff] to-[#eef8ff] px-5 py-5 dark:border-white/10 dark:from-black dark:via-black dark:to-black sm:px-7 sm:py-6">
+      <section className="relative mb-6 overflow-hidden rounded-[22px] border border-forest-200/90 bg-gradient-to-r from-[#e8f1e5] via-[#faf8f1] to-[#f4e8dc] px-5 py-5 dark:border-white/10 dark:from-[#07100c] dark:via-[#080a09] dark:to-[#100a07] sm:px-7 sm:py-6">
         <div className="pointer-events-none absolute -right-10 -top-24 size-64 rounded-full border-[34px] border-white/40 dark:border-white/[0.025]" />
-        <div className="pointer-events-none absolute right-[17%] top-[-5.5rem] size-52 rounded-full border border-indigo-300/25 dark:border-indigo-300/10" />
+        <div className="pointer-events-none absolute right-[17%] top-[-5.5rem] size-52 rounded-full border border-copper-400/30 dark:border-copper-300/10" />
         <div className="relative flex flex-wrap items-center justify-between gap-5">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-300">{getDateLabel()}</p>
-            <h2 className="mt-2 text-[25px] font-semibold tracking-[-0.045em] text-slate-900 dark:text-white sm:text-[29px]">{getGreeting()}, team <span aria-hidden="true">✦</span></h2>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-forest-900 dark:text-forest-300">{getDateLabel()}</p>
+            <h2 className="mt-2 text-[25px] font-semibold tracking-[-0.045em] text-slate-900 dark:text-white sm:text-[29px]">{getGreeting()}, team <span className="text-copper-600 dark:text-copper-300" aria-hidden="true">✦</span></h2>
             <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">Here’s what’s happening across your workspace today.</p>
           </div>
-          <a href="#people" onClick={onNavigate} className="inline-flex h-10 items-center gap-2 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-md shadow-indigo-600/20 transition hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900">
+          <a href="#people" onClick={onNavigate} className="inline-flex h-10 items-center gap-2 rounded-xl bg-forest-900 px-4 text-xs font-semibold text-white shadow-md shadow-forest-900/15 transition hover:bg-forest-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2 dark:bg-forest-300 dark:text-[#10221f] dark:hover:bg-forest-200 dark:focus-visible:ring-offset-[#000000]">
             <UserRoundPlus size={15} /> Add a teammate <ArrowRight size={14} />
           </a>
         </div>
@@ -299,7 +299,7 @@ function Dashboard({ onNavigate }) {
       </section>
 
       <section className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(300px,0.85fr)]">
-        <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-white/10 dark:bg-black sm:p-6">
+        <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-white/10 dark:bg-[#0b0d0c] sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Attendance overview</h3>
@@ -311,7 +311,7 @@ function Dashboard({ onNavigate }) {
           <AttendanceChart />
         </article>
 
-        <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-white/10 dark:bg-black sm:p-6">
+        <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-white/10 dark:bg-[#0b0d0c] sm:p-6">
           <div className="flex items-start justify-between gap-3">
             <div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Upcoming time off</h3><p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Planned absences this month</p></div>
             <a href="#leave" onClick={onNavigate} className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/[0.06] dark:hover:text-white" aria-label="View time off"><ArrowRight size={16} /></a>
@@ -325,15 +325,15 @@ function Dashboard({ onNavigate }) {
               </div>
             ))}
           </div>
-          <a href="#leave" onClick={onNavigate} className="mt-5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-300">View time off calendar <ArrowRight size={13} /></a>
+          <a href="#leave" onClick={onNavigate} className="mt-5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-forest-900 hover:text-forest-950 dark:text-forest-300 dark:hover:text-forest-200">View time off calendar <ArrowRight size={13} /></a>
         </article>
       </section>
 
       <section className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(300px,0.85fr)]">
-        <article className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-white/10 dark:bg-black">
+        <article className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-white/10 dark:bg-[#0b0d0c]">
           <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-5 sm:px-6">
             <div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Your team</h3><p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">A quick look at today</p></div>
-            <a href="#people" onClick={onNavigate} className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-300">View directory <ArrowRight size={13} /></a>
+            <a href="#people" onClick={onNavigate} className="inline-flex items-center gap-1 text-[11px] font-semibold text-forest-900 hover:text-forest-950 dark:text-forest-300 dark:hover:text-forest-200">View directory <ArrowRight size={13} /></a>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[540px] text-left">
@@ -349,16 +349,16 @@ function Dashboard({ onNavigate }) {
           </div>
         </article>
 
-        <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-white/10 dark:bg-black sm:p-6">
-          <div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Needs your review</h3><p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">A few things to take a look at</p></div><span className="grid size-7 place-items-center rounded-lg bg-rose-50 text-[10px] font-bold text-rose-600 dark:bg-black dark:text-rose-300 dark:ring-1 dark:ring-white/10">3</span></div>
+        <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-white/10 dark:bg-[#0b0d0c] sm:p-6">
+          <div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Needs your review</h3><p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">A few things to take a look at</p></div><span className="grid size-7 place-items-center rounded-lg bg-rose-50 text-[10px] font-bold text-rose-600 dark:bg-[#0b0d0c] dark:text-rose-300 dark:ring-1 dark:ring-white/10">3</span></div>
           <div className="mt-4 space-y-2.5">
             {[
-            { title: 'Time off request', sub: 'Ethan Brooks · 3 days', icon: CalendarDays, tint: 'text-amber-600 bg-amber-50 dark:text-amber-300 dark:bg-black dark:ring-1 dark:ring-white/10' },
-              { title: 'Profile update', sub: 'Sofia Rivera · Contact details', icon: UsersRound, tint: 'text-blue-600 bg-blue-50 dark:text-blue-300 dark:bg-black dark:ring-1 dark:ring-white/10' },
-              { title: 'Time off request', sub: 'Priya Shah · 1 day', icon: CalendarDays, tint: 'text-violet-600 bg-violet-50 dark:text-violet-300 dark:bg-black dark:ring-1 dark:ring-white/10' },
+            { title: 'Time off request', sub: 'Ethan Brooks · 3 days', icon: CalendarDays, tint: 'text-amber-600 bg-amber-50 dark:text-amber-300 dark:bg-[#0b0d0c] dark:ring-1 dark:ring-white/10' },
+              { title: 'Profile update', sub: 'Sofia Rivera · Contact details', icon: UsersRound, tint: 'text-forest-900 bg-forest-50 dark:text-forest-300 dark:bg-[#0b0d0c] dark:ring-1 dark:ring-white/10' },
+              { title: 'Time off request', sub: 'Priya Shah · 1 day', icon: CalendarDays, tint: 'text-rose-600 bg-rose-50 dark:text-rose-300 dark:bg-[#0b0d0c] dark:ring-1 dark:ring-white/10' },
             ].map(({ title, sub, icon: Icon, tint }) => <a key={`${title}-${sub}`} href="#approvals" onClick={onNavigate} className="flex items-center gap-3 rounded-xl border border-slate-100 p-2.5 transition hover:border-slate-200 hover:bg-slate-50/70 dark:border-white/10 dark:hover:border-white/20 dark:hover:bg-white/[0.04]"><span className={`grid size-8 shrink-0 place-items-center rounded-lg ${tint}`}><Icon size={15} /></span><span className="min-w-0 flex-1"><span className="block text-[10px] font-semibold text-slate-800 dark:text-slate-100">{title}</span><span className="mt-0.5 block truncate text-[9px] text-slate-500 dark:text-slate-400">{sub}</span></span><ArrowRight size={13} className="text-slate-400" /></a>)}
           </div>
-          <a href="#approvals" onClick={onNavigate} className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-300">Go to approvals <ArrowRight size={13} /></a>
+          <a href="#approvals" onClick={onNavigate} className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-semibold text-forest-900 hover:text-forest-950 dark:text-forest-300 dark:hover:text-forest-200">Go to approvals <ArrowRight size={13} /></a>
         </article>
       </section>
     </div>
@@ -378,12 +378,12 @@ function ModulePlaceholder({ page, onBack }) {
   const Icon = info.icon;
   return (
     <div className="mx-auto flex min-h-[calc(100vh-150px)] max-w-3xl items-center justify-center py-10">
-      <section className="w-full rounded-[24px] border border-slate-200/80 bg-white px-7 py-10 text-center shadow-[0_4px_20px_rgba(15,23,42,0.035)] dark:border-white/10 dark:bg-black sm:px-12 sm:py-14">
-        <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-black dark:text-indigo-300 dark:ring-1 dark:ring-white/10"><Icon size={24} /></span>
-        <p className="mt-6 text-[10px] font-bold uppercase tracking-[0.16em] text-indigo-600 dark:text-indigo-300">Coming in {info.phase}</p>
+      <section className="w-full rounded-[24px] border border-slate-200/80 bg-white px-7 py-10 text-center shadow-[0_4px_20px_rgba(15,23,42,0.035)] dark:border-white/10 dark:bg-[#0b0d0c] sm:px-12 sm:py-14">
+        <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-forest-50 text-forest-900 dark:bg-[#0b0d0c] dark:text-forest-300 dark:ring-1 dark:ring-white/10"><Icon size={24} /></span>
+        <p className="mt-6 text-[10px] font-bold uppercase tracking-[0.16em] text-forest-900 dark:text-forest-300">Coming in {info.phase}</p>
         <h2 className="mx-auto mt-2 max-w-lg text-2xl font-semibold tracking-[-0.04em] text-slate-900 dark:text-white">{info.title}</h2>
         <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-slate-500 dark:text-slate-400">{info.description}</p>
-        <button type="button" onClick={onBack} className="mt-7 inline-flex h-10 items-center gap-2 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white transition hover:bg-indigo-700"><LayoutDashboard size={15} /> Back to overview</button>
+        <button type="button" onClick={onBack} className="mt-7 inline-flex h-10 items-center gap-2 rounded-xl bg-forest-900 px-4 text-xs font-semibold text-white transition hover:bg-forest-950 dark:bg-forest-300 dark:text-[#10221f] dark:hover:bg-forest-200"><LayoutDashboard size={15} /> Back to overview</button>
       </section>
     </div>
   );
@@ -406,7 +406,7 @@ export default function App() {
   const page = pages[activePage] ?? pages.overview;
 
   return (
-    <div className="min-h-screen bg-[#f7f8fc] text-slate-900 antialiased transition-colors dark:bg-black dark:text-slate-100">
+    <div className="app-shell min-h-screen text-slate-900 antialiased transition-colors dark:text-slate-100">
       <Sidebar activePage={activePage} onNavigate={closeMobileNav} mobileOpen={mobileOpen} onClose={closeMobileNav} />
       <div className="min-h-screen lg:pl-[268px]">
         <Header page={page} onOpenMenu={() => setMobileOpen(true)} theme={theme} onToggleTheme={toggleTheme} refreshKey={apiRefreshKey} onRetryApi={() => setApiRefreshKey((key) => key + 1)} />
