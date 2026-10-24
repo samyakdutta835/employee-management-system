@@ -58,16 +58,16 @@ const previewStats = [
 ];
 
 const team = [
-  { name: 'Maya Chen', role: 'Product designer', initials: 'MC', color: 'bg-violet-100 text-violet-700 dark:bg-violet-400/15 dark:text-violet-300', status: 'In office', time: '9:02 AM' },
-  { name: 'Arjun Patel', role: 'Software engineer', initials: 'AP', color: 'bg-sky-100 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300', status: 'In office', time: '9:14 AM' },
-  { name: 'Sofia Rivera', role: 'People operations', initials: 'SR', color: 'bg-rose-100 text-rose-700 dark:bg-rose-400/15 dark:text-rose-300', status: 'Remote', time: '8:48 AM' },
-  { name: 'Noah Williams', role: 'Account manager', initials: 'NW', color: 'bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300', status: 'In office', time: '9:27 AM' },
+  { name: 'Maya Chen', role: 'Product designer', initials: 'MC', color: 'bg-violet-100 text-violet-700 dark:bg-black dark:text-violet-300 dark:ring-1 dark:ring-white/10', status: 'In office', time: '9:02 AM' },
+  { name: 'Arjun Patel', role: 'Software engineer', initials: 'AP', color: 'bg-sky-100 text-sky-700 dark:bg-black dark:text-sky-300 dark:ring-1 dark:ring-white/10', status: 'In office', time: '9:14 AM' },
+  { name: 'Sofia Rivera', role: 'People operations', initials: 'SR', color: 'bg-rose-100 text-rose-700 dark:bg-black dark:text-rose-300 dark:ring-1 dark:ring-white/10', status: 'Remote', time: '8:48 AM' },
+  { name: 'Noah Williams', role: 'Account manager', initials: 'NW', color: 'bg-amber-100 text-amber-700 dark:bg-black dark:text-amber-300 dark:ring-1 dark:ring-white/10', status: 'In office', time: '9:27 AM' },
 ];
 
 const requests = [
-  { name: 'Ethan Brooks', detail: 'Annual leave · 3 days', initials: 'EB', color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300', when: 'Oct 28–30' },
-  { name: 'Priya Shah', detail: 'Sick leave · 1 day', initials: 'PS', color: 'bg-pink-100 text-pink-700 dark:bg-pink-400/15 dark:text-pink-300', when: 'Oct 27' },
-  { name: 'Leo Martin', detail: 'Annual leave · 2 days', initials: 'LM', color: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300', when: 'Nov 3–4' },
+  { name: 'Ethan Brooks', detail: 'Annual leave · 3 days', initials: 'EB', color: 'bg-emerald-100 text-emerald-700 dark:bg-black dark:text-emerald-300 dark:ring-1 dark:ring-white/10', when: 'Oct 28–30' },
+  { name: 'Priya Shah', detail: 'Sick leave · 1 day', initials: 'PS', color: 'bg-pink-100 text-pink-700 dark:bg-black dark:text-pink-300 dark:ring-1 dark:ring-white/10', when: 'Oct 27' },
+  { name: 'Leo Martin', detail: 'Annual leave · 2 days', initials: 'LM', color: 'bg-indigo-100 text-indigo-700 dark:bg-black dark:text-indigo-300 dark:ring-1 dark:ring-white/10', when: 'Nov 3–4' },
 ];
 
 function getGreeting() {
@@ -99,16 +99,16 @@ function Sidebar({ activePage, onNavigate, mobileOpen, onClose }) {
   return (
     <>
       {mobileOpen && <button className="fixed inset-0 z-40 bg-slate-950/45 backdrop-blur-[2px] lg:hidden" aria-label="Close navigation" onClick={onClose} />}
-      <aside className={`fixed inset-y-0 left-0 z-50 flex w-[268px] flex-col border-r border-slate-200/80 bg-white px-4 pb-4 pt-5 transition-transform dark:border-slate-800 dark:bg-[#171b26] lg:translate-x-0 ${mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}>
+      <aside className={`fixed inset-y-0 left-0 z-50 flex w-[268px] flex-col border-r border-slate-200/80 bg-white px-4 pb-4 pt-5 transition-transform dark:border-white/10 dark:bg-black lg:translate-x-0 ${mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}>
         <div className="flex items-center justify-between px-2">
           <Brand />
-          <button className="grid size-9 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden" onClick={onClose} aria-label="Close navigation">
+          <button className="grid size-9 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-white/[0.06] lg:hidden" onClick={onClose} aria-label="Close navigation">
             <X size={19} />
           </button>
         </div>
 
-        <div className="mt-8 flex w-full items-center gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3 text-left dark:border-slate-700 dark:bg-slate-800/40">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white text-indigo-600 shadow-sm dark:bg-slate-700 dark:text-indigo-300">
+        <div className="mt-8 flex w-full items-center gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3 text-left dark:border-white/10 dark:bg-black">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white text-indigo-600 shadow-sm dark:bg-black dark:text-indigo-300">
             <span className="size-2 rounded-full bg-emerald-500 ring-4 ring-emerald-500/10" />
           </span>
           <span className="min-w-0 flex-1">
@@ -131,11 +131,11 @@ function Sidebar({ activePage, onNavigate, mobileOpen, onClose }) {
                       href={`#${id}`}
                       onClick={onNavigate}
                       aria-current={active ? 'page' : undefined}
-                      className={`group flex h-10 items-center gap-3 rounded-xl px-3 text-[13px] font-medium transition ${active ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-400/10 dark:text-indigo-300' : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-white'}`}
+                      className={`group flex h-10 items-center gap-3 rounded-xl px-3 text-[13px] font-medium transition ${active ? 'bg-indigo-50 text-indigo-700 dark:bg-black dark:text-indigo-300 dark:ring-1 dark:ring-indigo-400/30' : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-white'}`}
                     >
                       <Icon size={17} strokeWidth={active ? 2.1 : 1.8} />
                       <span className="flex-1">{label}</span>
-                      {count && <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${attention ? 'bg-rose-50 text-rose-600 dark:bg-rose-400/10 dark:text-rose-300' : 'text-slate-400 group-hover:text-slate-500'}`}>{count}</span>}
+                      {count && <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${attention ? 'bg-rose-50 text-rose-600 dark:bg-black dark:text-rose-300 dark:ring-1 dark:ring-white/10' : 'text-slate-400 group-hover:text-slate-500'}`}>{count}</span>}
                     </a>
                   );
                 })}
@@ -144,7 +144,7 @@ function Sidebar({ activePage, onNavigate, mobileOpen, onClose }) {
           ))}
         </nav>
 
-        <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50 to-blue-50/70 p-3.5 dark:border-indigo-400/10 dark:from-indigo-400/10 dark:to-blue-400/5">
+        <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50 to-blue-50/70 p-3.5 dark:border-white/10 dark:from-black dark:to-black">
           <div className="flex items-center gap-2 text-indigo-700 dark:text-indigo-300">
             <ShieldCheck size={15} />
             <span className="text-[11px] font-semibold">Built for your team</span>
@@ -152,8 +152,8 @@ function Sidebar({ activePage, onNavigate, mobileOpen, onClose }) {
           <p className="mt-1.5 text-[11px] leading-5 text-slate-600 dark:text-slate-400">One clear place for your people and everyday work.</p>
         </div>
 
-        <div className="mt-4 flex items-center gap-3 border-t border-slate-100 px-2 pt-4 dark:border-slate-800">
-          <span className="grid size-9 place-items-center rounded-full bg-slate-900 text-xs font-bold text-white dark:bg-slate-700">W</span>
+        <div className="mt-4 flex items-center gap-3 border-t border-slate-100 px-2 pt-4 dark:border-white/10">
+          <span className="grid size-9 place-items-center rounded-full bg-slate-900 text-xs font-bold text-white dark:bg-black dark:ring-1 dark:ring-white/15">W</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-xs font-semibold text-slate-800 dark:text-slate-100">Workspace admin</span>
             <span className="mt-0.5 block text-[10px] text-slate-500 dark:text-slate-400">Admin preview</span>
@@ -185,7 +185,7 @@ function ApiStatus({ refreshKey, onRetry }) {
   }[status];
 
   return (
-    <button type="button" onClick={onRetry} title="Retry API connection" className="inline-flex h-8 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-[11px] font-medium text-slate-600 transition hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:border-slate-600">
+    <button type="button" onClick={onRetry} title="Retry API connection" className="inline-flex h-8 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-[11px] font-medium text-slate-600 transition hover:border-slate-300 dark:border-white/10 dark:bg-black dark:text-slate-300 dark:hover:border-white/20">
       <span className={`size-1.5 rounded-full ${statusInfo.color} ${status === 'checking' ? 'animate-pulse' : ''}`} />
       <span className="hidden sm:inline">{statusInfo.label}</span>
       <span className="sm:hidden">API</span>
@@ -195,9 +195,9 @@ function ApiStatus({ refreshKey, onRetry }) {
 
 function Header({ page, onOpenMenu, theme, onToggleTheme, refreshKey, onRetryApi }) {
   return (
-    <header className="sticky top-0 z-30 flex h-[70px] items-center justify-between border-b border-slate-200/80 bg-[#f7f8fc]/90 px-4 backdrop-blur-xl dark:border-slate-800 dark:bg-[#11151d]/90 sm:px-7 lg:px-9">
+    <header className="sticky top-0 z-30 flex h-[70px] items-center justify-between border-b border-slate-200/80 bg-[#f7f8fc]/90 px-4 backdrop-blur-xl dark:border-white/10 dark:bg-black/90 sm:px-7 lg:px-9">
       <div className="flex min-w-0 items-center gap-3">
-        <button onClick={onOpenMenu} className="grid size-9 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 lg:hidden" aria-label="Open navigation">
+        <button onClick={onOpenMenu} className="grid size-9 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-black dark:text-slate-300 lg:hidden" aria-label="Open navigation">
           <Menu size={18} />
         </button>
         <div className="hidden items-center gap-2 text-xs text-slate-400 sm:flex">
@@ -208,8 +208,8 @@ function Header({ page, onOpenMenu, theme, onToggleTheme, refreshKey, onRetryApi
 
       <div className="flex items-center gap-2 sm:gap-3">
         <ApiStatus refreshKey={refreshKey} onRetry={onRetryApi} />
-        <span className="hidden h-6 w-px bg-slate-200 dark:bg-slate-700 sm:block" />
-        <button type="button" onClick={onToggleTheme} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} className="grid size-9 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+        <span className="hidden h-6 w-px bg-slate-200 dark:bg-white/10 sm:block" />
+        <button type="button" onClick={onToggleTheme} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} className="grid size-9 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:bg-black dark:text-slate-300 dark:hover:bg-white/[0.08]">
           {theme === 'dark' ? <Sun size={17} /> : <MoonStar size={17} />}
         </button>
         <span aria-label="Workspace profile" className="ml-1 grid size-8 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-blue-600 text-[11px] font-bold text-white ring-2 ring-white dark:ring-slate-800">WA</span>
@@ -220,8 +220,8 @@ function Header({ page, onOpenMenu, theme, onToggleTheme, refreshKey, onRetryApi
 
 function PreviewBanner() {
   return (
-    <div className="mb-5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-blue-100 bg-blue-50/80 px-3.5 py-2.5 text-[11px] leading-5 text-blue-800 dark:border-blue-400/15 dark:bg-blue-400/[0.07] dark:text-blue-200">
-      <span className="rounded-md bg-blue-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-blue-700 dark:bg-blue-400/15 dark:text-blue-200">Preview</span>
+    <div className="mb-5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-blue-100 bg-blue-50/80 px-3.5 py-2.5 text-[11px] leading-5 text-blue-800 dark:border-white/10 dark:bg-black dark:text-blue-200">
+      <span className="rounded-md bg-blue-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-blue-700 dark:bg-black dark:text-blue-200 dark:ring-1 dark:ring-white/10">Preview</span>
       <span>Dashboard figures and names are sample content while the database is being built.</span>
     </div>
   );
@@ -230,14 +230,14 @@ function PreviewBanner() {
 function StatCard({ stat }) {
   const Icon = stat.icon;
   const tints = {
-    blue: 'bg-blue-50 text-blue-600 dark:bg-blue-400/10 dark:text-blue-300',
-    green: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-400/10 dark:text-emerald-300',
-    amber: 'bg-amber-50 text-amber-600 dark:bg-amber-400/10 dark:text-amber-300',
-    violet: 'bg-violet-50 text-violet-600 dark:bg-violet-400/10 dark:text-violet-300',
+    blue: 'bg-blue-50 text-blue-600 dark:bg-black dark:text-blue-300 dark:ring-1 dark:ring-white/10',
+    green: 'bg-emerald-50 text-emerald-600 dark:bg-black dark:text-emerald-300 dark:ring-1 dark:ring-white/10',
+    amber: 'bg-amber-50 text-amber-600 dark:bg-black dark:text-amber-300 dark:ring-1 dark:ring-white/10',
+    violet: 'bg-violet-50 text-violet-600 dark:bg-black dark:text-violet-300 dark:ring-1 dark:ring-white/10',
   };
   const Trend = stat.direction === 'down' ? ArrowDownRight : ArrowUpRight;
   return (
-    <article className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-slate-800 dark:bg-[#171c26] sm:p-5">
+    <article className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-white/10 dark:bg-black sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{stat.label}</p>
@@ -257,7 +257,7 @@ function AttendanceChart() {
   return (
     <div className="relative mt-5 h-[186px] w-full">
       <div className="absolute inset-0 flex flex-col justify-between pb-6 pt-2" aria-hidden="true">
-        {[0, 1, 2, 3].map((line) => <span key={line} className="border-t border-dashed border-slate-100 dark:border-slate-800" />)}
+        {[0, 1, 2, 3].map((line) => <span key={line} className="border-t border-dashed border-slate-100 dark:border-white/[0.08]" />)}
       </div>
       <svg viewBox="0 0 560 180" preserveAspectRatio="none" className="relative h-[155px] w-full overflow-visible" role="img" aria-label="Sample weekly attendance trend, generally increasing through Friday">
         <defs>
@@ -279,7 +279,7 @@ function Dashboard({ onNavigate }) {
   return (
     <div className="mx-auto max-w-[1480px]">
       <PreviewBanner />
-      <section className="relative mb-6 overflow-hidden rounded-[22px] border border-indigo-100/80 bg-gradient-to-r from-[#eef1ff] via-[#f2f5ff] to-[#eef8ff] px-5 py-5 dark:border-indigo-400/10 dark:from-[#20243a] dark:via-[#1b2232] dark:to-[#192934] sm:px-7 sm:py-6">
+      <section className="relative mb-6 overflow-hidden rounded-[22px] border border-indigo-100/80 bg-gradient-to-r from-[#eef1ff] via-[#f2f5ff] to-[#eef8ff] px-5 py-5 dark:border-white/10 dark:from-black dark:via-black dark:to-black sm:px-7 sm:py-6">
         <div className="pointer-events-none absolute -right-10 -top-24 size-64 rounded-full border-[34px] border-white/40 dark:border-white/[0.025]" />
         <div className="pointer-events-none absolute right-[17%] top-[-5.5rem] size-52 rounded-full border border-indigo-300/25 dark:border-indigo-300/10" />
         <div className="relative flex flex-wrap items-center justify-between gap-5">
@@ -299,26 +299,26 @@ function Dashboard({ onNavigate }) {
       </section>
 
       <section className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(300px,0.85fr)]">
-        <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-slate-800 dark:bg-[#171c26] sm:p-6">
+        <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-white/10 dark:bg-black sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Attendance overview</h3>
               <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">People checked in this week</p>
             </div>
-            <span className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-[10px] font-medium text-slate-600 dark:border-slate-700 dark:text-slate-300">This week <ChevronDown size={13} /></span>
+            <span className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-[10px] font-medium text-slate-600 dark:border-white/10 dark:text-slate-300">This week <ChevronDown size={13} /></span>
           </div>
           <div className="mt-4 flex items-end gap-2"><span className="text-[25px] font-semibold tracking-[-0.05em] text-slate-900 dark:text-white">86%</span><span className="mb-1 inline-flex items-center gap-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-300"><ArrowUpRight size={12} /> 4.2%</span><span className="mb-1 text-[10px] text-slate-400">vs. last week</span></div>
           <AttendanceChart />
         </article>
 
-        <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-slate-800 dark:bg-[#171c26] sm:p-6">
+        <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-white/10 dark:bg-black sm:p-6">
           <div className="flex items-start justify-between gap-3">
             <div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Upcoming time off</h3><p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Planned absences this month</p></div>
-            <a href="#leave" onClick={onNavigate} className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white" aria-label="View time off"><ArrowRight size={16} /></a>
+            <a href="#leave" onClick={onNavigate} className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/[0.06] dark:hover:text-white" aria-label="View time off"><ArrowRight size={16} /></a>
           </div>
           <div className="mt-5 space-y-4">
             {requests.map((request, index) => (
-              <div key={request.name} className={`flex items-center gap-3 ${index !== 0 ? 'border-t border-slate-100 pt-4 dark:border-slate-800' : ''}`}>
+              <div key={request.name} className={`flex items-center gap-3 ${index !== 0 ? 'border-t border-slate-100 pt-4 dark:border-white/[0.08]' : ''}`}>
                 <span className={`grid size-9 shrink-0 place-items-center rounded-full text-[10px] font-semibold ${request.color}`}>{request.initials}</span>
                 <span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-slate-800 dark:text-slate-100">{request.name}</span><span className="mt-1 block truncate text-[10px] text-slate-500 dark:text-slate-400">{request.detail}</span></span>
                 <span className="shrink-0 text-[10px] font-medium text-slate-500 dark:text-slate-400">{request.when}</span>
@@ -330,16 +330,16 @@ function Dashboard({ onNavigate }) {
       </section>
 
       <section className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(300px,0.85fr)]">
-        <article className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-slate-800 dark:bg-[#171c26]">
+        <article className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-white/10 dark:bg-black">
           <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-5 sm:px-6">
             <div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Your team</h3><p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">A quick look at today</p></div>
             <a href="#people" onClick={onNavigate} className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-300">View directory <ArrowRight size={13} /></a>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[540px] text-left">
-              <thead><tr className="border-y border-slate-100 text-[9px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:border-slate-800"><th className="px-5 py-2.5 font-semibold sm:px-6">Name</th><th className="px-3 py-2.5 font-semibold">Status</th><th className="px-3 py-2.5 font-semibold">Check in</th></tr></thead>
+              <thead><tr className="border-y border-slate-100 text-[9px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:border-white/10"><th className="px-5 py-2.5 font-semibold sm:px-6">Name</th><th className="px-3 py-2.5 font-semibold">Status</th><th className="px-3 py-2.5 font-semibold">Check in</th></tr></thead>
               <tbody>{team.map((person) => (
-                <tr key={person.name} className="border-b border-slate-50 last:border-0 dark:border-slate-800/70">
+                <tr key={person.name} className="border-b border-slate-50 last:border-0 dark:border-white/[0.06]">
                   <td className="px-5 py-3 sm:px-6"><div className="flex items-center gap-2.5"><span className={`grid size-8 shrink-0 place-items-center rounded-full text-[9px] font-semibold ${person.color}`}>{person.initials}</span><span><span className="block text-[11px] font-semibold text-slate-800 dark:text-slate-100">{person.name}</span><span className="mt-0.5 block text-[9px] text-slate-500 dark:text-slate-400">{person.role}</span></span></div></td>
                   <td className="px-3 py-3"><span className="inline-flex items-center gap-1.5 text-[10px] text-slate-600 dark:text-slate-300"><span className={`size-1.5 rounded-full ${person.status === 'Remote' ? 'bg-blue-500' : 'bg-emerald-500'}`} />{person.status}</span></td>
                   <td className="px-3 py-3 text-[10px] text-slate-500 dark:text-slate-400">{person.time}</td>
@@ -349,14 +349,14 @@ function Dashboard({ onNavigate }) {
           </div>
         </article>
 
-        <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-slate-800 dark:bg-[#171c26] sm:p-6">
-          <div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Needs your review</h3><p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">A few things to take a look at</p></div><span className="grid size-7 place-items-center rounded-lg bg-rose-50 text-[10px] font-bold text-rose-600 dark:bg-rose-400/10 dark:text-rose-300">3</span></div>
+        <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-white/10 dark:bg-black sm:p-6">
+          <div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Needs your review</h3><p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">A few things to take a look at</p></div><span className="grid size-7 place-items-center rounded-lg bg-rose-50 text-[10px] font-bold text-rose-600 dark:bg-black dark:text-rose-300 dark:ring-1 dark:ring-white/10">3</span></div>
           <div className="mt-4 space-y-2.5">
             {[
-              { title: 'Time off request', sub: 'Ethan Brooks · 3 days', icon: CalendarDays, tint: 'text-amber-600 bg-amber-50 dark:text-amber-300 dark:bg-amber-400/10' },
-              { title: 'Profile update', sub: 'Sofia Rivera · Contact details', icon: UsersRound, tint: 'text-blue-600 bg-blue-50 dark:text-blue-300 dark:bg-blue-400/10' },
-              { title: 'Time off request', sub: 'Priya Shah · 1 day', icon: CalendarDays, tint: 'text-violet-600 bg-violet-50 dark:text-violet-300 dark:bg-violet-400/10' },
-            ].map(({ title, sub, icon: Icon, tint }) => <a key={`${title}-${sub}`} href="#approvals" onClick={onNavigate} className="flex items-center gap-3 rounded-xl border border-slate-100 p-2.5 transition hover:border-slate-200 hover:bg-slate-50/70 dark:border-slate-800 dark:hover:border-slate-700 dark:hover:bg-slate-800/40"><span className={`grid size-8 shrink-0 place-items-center rounded-lg ${tint}`}><Icon size={15} /></span><span className="min-w-0 flex-1"><span className="block text-[10px] font-semibold text-slate-800 dark:text-slate-100">{title}</span><span className="mt-0.5 block truncate text-[9px] text-slate-500 dark:text-slate-400">{sub}</span></span><ArrowRight size={13} className="text-slate-400" /></a>)}
+            { title: 'Time off request', sub: 'Ethan Brooks · 3 days', icon: CalendarDays, tint: 'text-amber-600 bg-amber-50 dark:text-amber-300 dark:bg-black dark:ring-1 dark:ring-white/10' },
+              { title: 'Profile update', sub: 'Sofia Rivera · Contact details', icon: UsersRound, tint: 'text-blue-600 bg-blue-50 dark:text-blue-300 dark:bg-black dark:ring-1 dark:ring-white/10' },
+              { title: 'Time off request', sub: 'Priya Shah · 1 day', icon: CalendarDays, tint: 'text-violet-600 bg-violet-50 dark:text-violet-300 dark:bg-black dark:ring-1 dark:ring-white/10' },
+            ].map(({ title, sub, icon: Icon, tint }) => <a key={`${title}-${sub}`} href="#approvals" onClick={onNavigate} className="flex items-center gap-3 rounded-xl border border-slate-100 p-2.5 transition hover:border-slate-200 hover:bg-slate-50/70 dark:border-white/10 dark:hover:border-white/20 dark:hover:bg-white/[0.04]"><span className={`grid size-8 shrink-0 place-items-center rounded-lg ${tint}`}><Icon size={15} /></span><span className="min-w-0 flex-1"><span className="block text-[10px] font-semibold text-slate-800 dark:text-slate-100">{title}</span><span className="mt-0.5 block truncate text-[9px] text-slate-500 dark:text-slate-400">{sub}</span></span><ArrowRight size={13} className="text-slate-400" /></a>)}
           </div>
           <a href="#approvals" onClick={onNavigate} className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-300">Go to approvals <ArrowRight size={13} /></a>
         </article>
@@ -378,8 +378,8 @@ function ModulePlaceholder({ page, onBack }) {
   const Icon = info.icon;
   return (
     <div className="mx-auto flex min-h-[calc(100vh-150px)] max-w-3xl items-center justify-center py-10">
-      <section className="w-full rounded-[24px] border border-slate-200/80 bg-white px-7 py-10 text-center shadow-[0_4px_20px_rgba(15,23,42,0.035)] dark:border-slate-800 dark:bg-[#171c26] sm:px-12 sm:py-14">
-        <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-400/10 dark:text-indigo-300"><Icon size={24} /></span>
+      <section className="w-full rounded-[24px] border border-slate-200/80 bg-white px-7 py-10 text-center shadow-[0_4px_20px_rgba(15,23,42,0.035)] dark:border-white/10 dark:bg-black sm:px-12 sm:py-14">
+        <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-black dark:text-indigo-300 dark:ring-1 dark:ring-white/10"><Icon size={24} /></span>
         <p className="mt-6 text-[10px] font-bold uppercase tracking-[0.16em] text-indigo-600 dark:text-indigo-300">Coming in {info.phase}</p>
         <h2 className="mx-auto mt-2 max-w-lg text-2xl font-semibold tracking-[-0.04em] text-slate-900 dark:text-white">{info.title}</h2>
         <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-slate-500 dark:text-slate-400">{info.description}</p>
@@ -406,7 +406,7 @@ export default function App() {
   const page = pages[activePage] ?? pages.overview;
 
   return (
-    <div className="min-h-screen bg-[#f7f8fc] text-slate-900 antialiased transition-colors dark:bg-[#11151d] dark:text-slate-100">
+    <div className="min-h-screen bg-[#f7f8fc] text-slate-900 antialiased transition-colors dark:bg-black dark:text-slate-100">
       <Sidebar activePage={activePage} onNavigate={closeMobileNav} mobileOpen={mobileOpen} onClose={closeMobileNav} />
       <div className="min-h-screen lg:pl-[268px]">
         <Header page={page} onOpenMenu={() => setMobileOpen(true)} theme={theme} onToggleTheme={toggleTheme} refreshKey={apiRefreshKey} onRetryApi={() => setApiRefreshKey((key) => key + 1)} />
