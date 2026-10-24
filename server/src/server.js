@@ -1,4 +1,8 @@
 import 'dotenv/config';
 import app from './app.js';
-const PORT = Number(process.env.PORT) || 5000;
-app.listen(PORT, () => console.log(`Employee Management API running on port ${PORT}`));
+
+const port = Number(process.env.PORT) || 5000;
+
+app.listen(port, () => {
+  console.log(`EMS API server listening on http://localhost:${port}`);
+});

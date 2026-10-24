@@ -1,3 +1,5 @@
+// Starter schema only. We will complete and migrate it together in the database phase.
+// This initial schema uses one office. Branch models are intentionally deferred.
 generator client {
   provider = "prisma-client-js"
 }
@@ -5,6 +7,8 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
-// Initial schema placeholder; models and relations will be added in Phase 1.
+// Next: add User, Attendance, LeaveRequest, and AuditLog models.
+// We will explain each field, relation, enum, index, and constraint before migration.
