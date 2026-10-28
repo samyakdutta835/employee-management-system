@@ -27,7 +27,10 @@ function EmployeeEditor({ employee, canChangeStatus, currentUserId, onClose, onS
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const canSuspend = canChangeStatus && employee.role !== 'PROPRIETOR' && employee.id !== currentUserId;
+  const canSuspend = canChangeStatus
+    && employee.role !== 'PROPRIETOR'
+    && employee.id !== currentUserId
+    && ['ACTIVE', 'SUSPENDED'].includes(employee.accountStatus);
 
   function change(event) {
     setDraft((current) => ({ ...current, [event.target.name]: event.target.value }));
@@ -51,6 +54,7 @@ function EmployeeEditor({ employee, canChangeStatus, currentUserId, onClose, onS
 
   async function toggleStatus() {
     const accountStatus = employee.accountStatus === 'SUSPENDED' ? 'ACTIVE' : 'SUSPENDED';
+    if (accountStatus === 'SUSPENDED' && !window.confirm(`Suspend ${employee.firstName} ${employee.lastName}'s account? They will be signed out and unable to sign in.`)) return;
     setBusy(true);
     setError('');
     setNotice('');
@@ -110,6 +114,7 @@ export default function PeoplePanel({ user, onCurrentUserUpdated }) {
   const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
   const canChangeStatus = user.role === 'PROPRIETOR';
 
   useEffect(() => {
@@ -123,12 +128,13 @@ export default function PeoplePanel({ user, onCurrentUserUpdated }) {
         .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     }, query ? 250 : 0);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [query, status, role, page]);
+  }, [query, status, role, page, refreshKey]);
 
   function updateEmployee(employee) {
     setResult((current) => ({ ...current, employees: current.employees.map((person) => person.id === employee.id ? employee : person) }));
     setSelected(employee);
     if (employee.id === user.id) onCurrentUserUpdated(employee);
+    setRefreshKey((current) => current + 1);
   }
 
   const { pagination } = result;

@@ -34,7 +34,7 @@ We will complete and review one phase at a time. The initial release is for one 
 
 ### Current position
 
-**Phases 1 and 2 are complete; Phase 3 implementation is in place.** The single-office Prisma schema, migrations, and idempotent office seed are in place. The development app connects to the `worklance_dev` database in Neon; its migrations have been applied and the main office seeded. The pre-existing `neondb` database had a different schema and migration history, so it was left untouched. Phase 3 provides first-proprietor setup, employee registration and approval, login/logout, server-side sessions, and role/permission checks. Create the first proprietor through the setup screen before using the workspace. Dashboard names and figures remain illustrative preview content until later phases connect live data.
+**Phases 1–3 are complete, and the Phase 4 implementation is in place.** The single-office Prisma schema, migrations, and idempotent office seed are in place. The development app connects to the `worklance_dev` database in Neon; its migrations have been applied and the main office seeded. The pre-existing `neondb` database had a different schema and migration history, so it was left untouched. Phase 3 provides first-proprietor setup, employee registration and approval, login/logout, server-side sessions, and role/permission checks. Phase 4 adds a permission-checked employee directory, profile editing, employee self-service for name and phone, directory search and filters, and proprietor-only account suspension/reactivation. The schema, production build, and Employee-account API checks pass; manager-authorized directory changes and proprietor status actions still need verification with an authorized manager account. Create the first proprietor through the setup screen before using the workspace. Dashboard names and figures remain illustrative preview content until later phases connect live data.
 
 For local development, start the server and client in separate terminals. Vite forwards `/api` requests to `http://localhost:5000` by default:
 
@@ -94,3 +94,10 @@ This ZIP is a starter scaffold, not a completed or production-ready system. We w
 - Start the API and client, open the client, and create the first proprietor with the setup key. After that account exists, create additional employee accounts through registration; a proprietor reviews them in **Approvals**.
 - Sessions are stored server-side and the browser receives only an HttpOnly cookie. Session records expire after seven days and are revoked on logout.
 - Senior staff access is assigned by the proprietor from **Approvals & access**. The API does not allow assigning the proprietor role through staff management.
+
+## Phase 4 notes
+
+- **People** is available to the proprietor and senior staff with the `MANAGE_EMPLOYEES` permission. The API enforces this permission and scopes directory queries to the signed-in user's office.
+- Authorized staff can search by name, email, job title, or employee code, filter by account status and role, and update employee names, phone numbers, job titles, and employee codes.
+- Employees can update their own first name, last name, and phone number from **My profile**. Account email, role, and status are maintained by the office.
+- Only the proprietor can suspend or reactivate an employee or senior staff account. Suspended accounts cannot continue using their existing sessions.

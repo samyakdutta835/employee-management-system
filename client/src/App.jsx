@@ -23,6 +23,8 @@ import { getApiHealth } from './services/health.js';
 import { authApi } from './services/auth.js';
 import AuthScreen from './components/AuthScreen.jsx';
 import ApprovalsPanel from './components/ApprovalsPanel.jsx';
+import PeoplePanel from './components/PeoplePanel.jsx';
+import ProfilePanel from './components/ProfilePanel.jsx';
 import { useTheme } from './context/ThemeContext.jsx';
 
 const sections = [
@@ -51,6 +53,7 @@ const pages = {
   leave: { title: 'Time off', eyebrow: 'Workspace' },
   approvals: { title: 'Approvals', eyebrow: 'Manage' },
   settings: { title: 'Settings', eyebrow: 'Manage' },
+  profile: { title: 'My profile', eyebrow: 'Account' },
 };
 
 const previewStats = [
@@ -98,9 +101,10 @@ function Brand() {
   );
 }
 
-function Sidebar({ activePage, onNavigate, mobileOpen, onClose, user, onSignOut }) {
+function Sidebar({ activePage, onNavigate, onOpenProfile, mobileOpen, onClose, user, onSignOut }) {
   const initials = `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}`.toUpperCase();
   const roleLabel = user.role === 'PROPRIETOR' ? 'Proprietor' : user.role === 'SENIOR_STAFF' ? 'Senior staff' : 'Employee';
+  const canManageEmployees = user.role === 'PROPRIETOR' || user.permissions?.includes('MANAGE_EMPLOYEES');
   return (
     <>
       {mobileOpen && <button className="fixed inset-0 z-40 bg-slate-950/45 backdrop-blur-[2px] lg:hidden" aria-label="Close navigation" onClick={onClose} />}
@@ -124,7 +128,11 @@ function Sidebar({ activePage, onNavigate, mobileOpen, onClose, user, onSignOut 
         </div>
 
         <nav aria-label="Main navigation" className="mt-8 flex-1 space-y-7 overflow-y-auto">
-          {sections.map((section) => ({ ...section, items: section.items.filter((item) => item.id !== 'approvals' || user.role === 'PROPRIETOR') })).map((section) => (
+          {sections.map((section) => ({ ...section, items: section.items.filter((item) => {
+            if (item.id === 'approvals') return user.role === 'PROPRIETOR';
+            if (item.id === 'people') return canManageEmployees;
+            return true;
+          }) })).map((section) => (
             <div key={section.label}>
               <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.15em] text-slate-400">{section.label}</p>
               <div className="space-y-1">
@@ -157,12 +165,14 @@ function Sidebar({ activePage, onNavigate, mobileOpen, onClose, user, onSignOut 
           <p className="mt-1.5 text-[11px] leading-5 text-slate-600 dark:text-slate-400">One clear place for your people and everyday work.</p>
         </div>
 
-        <div className="mt-4 flex items-center gap-3 border-t border-slate-100 px-2 pt-4 dark:border-white/10">
-          <span className="grid size-9 place-items-center rounded-full bg-forest-100 text-xs font-bold text-forest-900 dark:bg-forest-300/15 dark:text-forest-200">{initials}</span>
-          <span className="min-w-0 flex-1">
+        <div className="mt-4 flex items-center gap-2 border-t border-slate-100 px-2 pt-4 dark:border-white/10">
+          <button type="button" onClick={onOpenProfile} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-forest-500">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-forest-100 text-xs font-bold text-forest-900 dark:bg-forest-300/15 dark:text-forest-200">{initials}</span>
+            <span className="min-w-0 flex-1">
             <span className="block truncate text-xs font-semibold text-slate-800 dark:text-slate-100">{user.firstName} {user.lastName}</span>
             <span className="mt-0.5 block text-[10px] text-slate-500 dark:text-slate-400">{roleLabel}</span>
-          </span>
+            </span>
+          </button>
           <button type="button" onClick={onSignOut} className="grid size-8 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/[0.06] dark:hover:text-white" aria-label="Sign out" title="Sign out"><LogOut size={16} /></button>
         </div>
       </aside>
@@ -198,7 +208,7 @@ function ApiStatus({ refreshKey, onRetry }) {
   );
 }
 
-function Header({ page, onOpenMenu, theme, onToggleTheme, refreshKey, onRetryApi, user }) {
+function Header({ page, onOpenMenu, onOpenProfile, theme, onToggleTheme, refreshKey, onRetryApi, user }) {
   const initials = `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}`.toUpperCase();
   return (
     <header className="sticky top-0 z-30 flex h-[70px] items-center justify-between border-b border-slate-200/80 bg-[#f6f4ed]/90 px-4 backdrop-blur-xl dark:border-white/10 dark:bg-[#000000]/90 sm:px-7 lg:px-9">
@@ -218,7 +228,7 @@ function Header({ page, onOpenMenu, theme, onToggleTheme, refreshKey, onRetryApi
         <button type="button" onClick={onToggleTheme} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} className="grid size-9 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b0d0c] dark:text-slate-300 dark:hover:bg-white/[0.08]">
           {theme === 'dark' ? <Sun size={17} /> : <MoonStar size={17} />}
         </button>
-        <span aria-label={`${user.firstName} ${user.lastName}`} title={`${user.firstName} ${user.lastName}`} className="ml-1 grid size-8 place-items-center rounded-full bg-forest-100 text-[11px] font-bold text-forest-900 ring-2 ring-white dark:bg-forest-300/15 dark:text-forest-200 dark:ring-[#000000]">{initials}</span>
+        <button type="button" onClick={onOpenProfile} aria-label={`Open profile for ${user.firstName} ${user.lastName}`} title={`${user.firstName} ${user.lastName}`} className="ml-1 grid size-8 place-items-center rounded-full bg-forest-100 text-[11px] font-bold text-forest-900 ring-2 ring-white dark:bg-forest-300/15 dark:text-forest-200 dark:ring-[#000000]">{initials}</button>
       </div>
     </header>
   );
@@ -281,7 +291,7 @@ function AttendanceChart() {
   );
 }
 
-function Dashboard({ onNavigate }) {
+function Dashboard({ onNavigate, canManageEmployees }) {
   return (
     <div className="mx-auto max-w-[1480px]">
       <PreviewBanner />
@@ -294,9 +304,9 @@ function Dashboard({ onNavigate }) {
             <h2 className="mt-2 text-[25px] font-semibold tracking-[-0.045em] text-slate-900 dark:text-white sm:text-[29px]">{getGreeting()}, team <span className="text-copper-600 dark:text-copper-300" aria-hidden="true">✦</span></h2>
             <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">Here’s what’s happening across your workspace today.</p>
           </div>
-          <a href="#people" onClick={onNavigate} className="inline-flex h-10 items-center gap-2 rounded-xl bg-forest-900 px-4 text-xs font-semibold text-white shadow-md shadow-forest-900/15 transition hover:bg-forest-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2 dark:bg-forest-300 dark:text-[#10221f] dark:hover:bg-forest-200 dark:focus-visible:ring-offset-[#000000]">
+          {canManageEmployees && <a href="#people" onClick={onNavigate} className="inline-flex h-10 items-center gap-2 rounded-xl bg-forest-900 px-4 text-xs font-semibold text-white shadow-md shadow-forest-900/15 transition hover:bg-forest-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2 dark:bg-forest-300 dark:text-[#10221f] dark:hover:bg-forest-200 dark:focus-visible:ring-offset-[#000000]">
             <UserRoundPlus size={15} /> Add a teammate <ArrowRight size={14} />
-          </a>
+          </a>}
         </div>
       </section>
 
@@ -339,7 +349,7 @@ function Dashboard({ onNavigate }) {
         <article className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-white/10 dark:bg-[#0b0d0c]">
           <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-5 sm:px-6">
             <div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Your team</h3><p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">A quick look at today</p></div>
-            <a href="#people" onClick={onNavigate} className="inline-flex items-center gap-1 text-[11px] font-semibold text-forest-900 hover:text-forest-950 dark:text-forest-300 dark:hover:text-forest-200">View directory <ArrowRight size={13} /></a>
+            {canManageEmployees && <a href="#people" onClick={onNavigate} className="inline-flex items-center gap-1 text-[11px] font-semibold text-forest-900 hover:text-forest-950 dark:text-forest-300 dark:hover:text-forest-200">View directory <ArrowRight size={13} /></a>}
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[540px] text-left">
@@ -395,6 +405,10 @@ function ModulePlaceholder({ page, onBack }) {
   );
 }
 
+function AccessNotice({ onBack, title = 'You do not have access to this page' }) {
+  return <div className="mx-auto flex min-h-[calc(100vh-150px)] max-w-3xl items-center justify-center py-10"><section className="w-full rounded-[24px] border border-slate-200/80 bg-white px-7 py-10 text-center dark:border-white/10 dark:bg-[#0b0d0c] sm:px-12 sm:py-14"><span className="mx-auto grid size-14 place-items-center rounded-2xl bg-amber-50 text-amber-700 dark:bg-amber-300/10 dark:text-amber-200"><ShieldCheck size={23} /></span><h2 className="mt-5 text-xl font-semibold tracking-tight text-slate-950 dark:text-white">{title}</h2><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500 dark:text-slate-400">Your account does not have permission to view this area. Contact your proprietor if you need access.</p><button type="button" onClick={onBack} className="mt-6 inline-flex h-10 items-center gap-2 rounded-xl bg-forest-900 px-4 text-xs font-semibold text-white dark:bg-forest-300 dark:text-[#10221f]"><LayoutDashboard size={15} /> Back to overview</button></section></div>;
+}
+
 export default function App() {
   const { theme, toggleTheme } = useTheme();
   const [activePage, setActivePage] = useState(() => window.location.hash.slice(1) || 'overview');
@@ -424,6 +438,11 @@ export default function App() {
 
   const closeMobileNav = useCallback(() => setMobileOpen(false), []);
   const navigateToOverview = useCallback(() => { window.location.hash = 'overview'; }, []);
+  const navigateToProfile = useCallback(() => { window.location.hash = 'profile'; setMobileOpen(false); }, []);
+  const updateAuthenticatedUser = useCallback((updatedUser) => {
+    setAuth((current) => ({ ...current, user: { ...current.user, ...updatedUser } }));
+  }, []);
+  const canManageEmployees = auth.user?.role === 'PROPRIETOR' || auth.user?.permissions?.includes('MANAGE_EMPLOYEES');
   const page = pages[activePage] ?? pages.overview;
 
   const handleSignOut = useCallback(async () => {
@@ -442,16 +461,22 @@ export default function App() {
 
   return (
     <div className="app-shell min-h-screen text-slate-900 antialiased transition-colors dark:text-slate-100">
-      <Sidebar activePage={activePage} onNavigate={closeMobileNav} mobileOpen={mobileOpen} onClose={closeMobileNav} user={auth.user} onSignOut={handleSignOut} />
+      <Sidebar activePage={activePage} onNavigate={closeMobileNav} onOpenProfile={navigateToProfile} mobileOpen={mobileOpen} onClose={closeMobileNav} user={auth.user} onSignOut={handleSignOut} />
       <div className="min-h-screen lg:pl-[268px]">
-        <Header page={page} onOpenMenu={() => setMobileOpen(true)} theme={theme} onToggleTheme={toggleTheme} refreshKey={apiRefreshKey} onRetryApi={() => setApiRefreshKey((key) => key + 1)} user={auth.user} />
+        <Header page={page} onOpenMenu={() => setMobileOpen(true)} onOpenProfile={navigateToProfile} theme={theme} onToggleTheme={toggleTheme} refreshKey={apiRefreshKey} onRetryApi={() => setApiRefreshKey((key) => key + 1)} user={auth.user} />
         <main className="px-4 pb-10 pt-5 sm:px-7 sm:pt-7 lg:px-9 lg:pt-8">
           {activePage === 'overview' || !pages[activePage]
-            ? <Dashboard onNavigate={closeMobileNav} />
+            ? <Dashboard onNavigate={closeMobileNav} canManageEmployees={canManageEmployees} />
+            : activePage === 'profile'
+              ? <ProfilePanel user={auth.user} onUpdated={updateAuthenticatedUser} />
+              : activePage === 'people' && canManageEmployees
+                ? <PeoplePanel user={auth.user} onCurrentUserUpdated={updateAuthenticatedUser} />
+                : activePage === 'people'
+                  ? <AccessNotice onBack={navigateToOverview} title="Directory access is restricted" />
             : activePage === 'approvals' && auth.user.role === 'PROPRIETOR'
               ? <ApprovalsPanel />
               : activePage === 'approvals'
-                ? <ModulePlaceholder page="people" onBack={navigateToOverview} />
+                ? <AccessNotice onBack={navigateToOverview} title="Approval access is restricted" />
                 : <ModulePlaceholder page={activePage} onBack={navigateToOverview} />}
         </main>
       </div>
