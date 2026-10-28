@@ -1,14 +1,157 @@
-// Starter schema only. We will complete and migrate it together in the database phase.
-// This initial schema uses one office. Branch models are intentionally deferred.
+// Worklance's initial release supports one office. Branch models are deferred to Phase 10.
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
 }
 
-// Next: add User, Attendance, LeaveRequest, and AuditLog models.
-// We will explain each field, relation, enum, index, and constraint before migration.
+enum UserRole {
+  PROPRIETOR
+  SENIOR_STAFF
+  EMPLOYEE
+}
+
+enum AccountStatus {
+  PENDING
+  ACTIVE
+  REJECTED
+  SUSPENDED
+}
+
+enum StaffPermission {
+  MANAGE_EMPLOYEES
+  REVIEW_ATTENDANCE
+  REVIEW_LEAVE
+  MANAGE_OFFICE_SETTINGS
+  VIEW_REPORTS
+}
+
+enum LeaveType {
+  ANNUAL
+  SICK
+  UNPAID
+  OTHER
+}
+
+enum LeaveRequestStatus {
+  PENDING
+  APPROVED
+  DECLINED
+  CANCELLED
+}
+
+model Office {
+  id        String   @id @default(uuid()) @db.Uuid
+  slug      String   @unique @db.VarChar(64)
+  name      String   @db.VarChar(120)
+  timeZone  String   @default("Asia/Kolkata") @db.VarChar(64)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  employees User[]
+}
+
+model User {
+  id            String        @id @default(uuid()) @db.Uuid
+  officeId      String        @db.Uuid
+  /// Normalize email addresses to lowercase before writing them.
+  email         String        @unique @db.VarChar(320)
+  passwordHash  String        @db.VarChar(255)
+  firstName     String        @db.VarChar(80)
+  lastName      String        @db.VarChar(80)
+  phone         String?       @db.VarChar(32)
+  jobTitle      String?       @db.VarChar(100)
+  employeeCode  String?       @unique @db.VarChar(32)
+  role          UserRole      @default(EMPLOYEE)
+  accountStatus AccountStatus @default(PENDING)
+  approvedAt    DateTime?     @db.Timestamptz(6)
+  approvedById  String?       @db.Uuid
+  lastLoginAt   DateTime?     @db.Timestamptz(6)
+  createdAt     DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime      @updatedAt @db.Timestamptz(6)
+
+  office                Office            @relation(fields: [officeId], references: [id], onDelete: Restrict)
+  approvedBy            User?             @relation("AccountApprovals", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAccounts      User[]            @relation("AccountApprovals")
+  attendanceRecords     Attendance[]
+  leaveRequests         LeaveRequest[]    @relation("LeaveRequester")
+  reviewedLeaveRequests LeaveRequest[]    @relation("LeaveReviewer")
+  auditEvents           AuditLog[]        @relation("AuditActor")
+  permissionGrants      PermissionGrant[] @relation("PermissionSubject")
+  permissionsGranted    PermissionGrant[] @relation("PermissionGrantor")
+
+  @@index([officeId, accountStatus])
+  @@index([officeId, role])
+}
+
+model PermissionGrant {
+  id          String          @id @default(uuid()) @db.Uuid
+  userId      String          @db.Uuid
+  permission  StaffPermission
+  grantedById String?         @db.Uuid
+  grantedAt   DateTime        @default(now()) @db.Timestamptz(6)
+
+  user      User  @relation("PermissionSubject", fields: [userId], references: [id], onDelete: Cascade)
+  grantedBy User? @relation("PermissionGrantor", fields: [grantedById], references: [id], onDelete: SetNull)
+
+  @@unique([userId, permission])
+  @@index([grantedById])
+}
+
+model Attendance {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  workDate   DateTime  @db.Date
+  checkInAt  DateTime  @db.Timestamptz(6)
+  checkOutAt DateTime? @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  // One attendance record per employee per local office work date.
+  @@unique([userId, workDate])
+  @@index([workDate])
+}
+
+model LeaveRequest {
+  id           String             @id @default(uuid()) @db.Uuid
+  userId       String             @db.Uuid
+  type         LeaveType
+  status       LeaveRequestStatus @default(PENDING)
+  startDate    DateTime           @db.Date
+  endDate      DateTime           @db.Date
+  reason       String?            @db.VarChar(2000)
+  reviewedById String?            @db.Uuid
+  reviewedAt   DateTime?          @db.Timestamptz(6)
+  reviewNotes  String?            @db.VarChar(1000)
+  createdAt    DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime           @updatedAt @db.Timestamptz(6)
+
+  requester User  @relation("LeaveRequester", fields: [userId], references: [id], onDelete: Restrict)
+  reviewer  User? @relation("LeaveReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([status, startDate])
+  @@index([reviewedById])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  action     String   @db.VarChar(64)
+  targetType String   @db.VarChar(64)
+  targetId   String?  @db.VarChar(128)
+  details    Json?
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([targetType, targetId])
+  @@index([createdAt])
+}

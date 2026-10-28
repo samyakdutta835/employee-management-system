@@ -34,7 +34,7 @@ We will complete and review one phase at a time. The initial release is for one 
 
 ### Current position
 
-**Phase 1 foundation is in place:** the client now has the Worklance dashboard shell, responsive section navigation, a saved light/dark theme, and an API connection indicator. Dashboard names and figures are illustrative preview content; the sections become functional in their planned phases. The Express health endpoint works without a database connection. No database migration or authentication has been run. **Next implementation step: Phase 2, PostgreSQL and Prisma.**
+**Phase 1 foundation is in place. Phase 2 is in progress:** the initial single-office Prisma schema, first migration, and idempotent office seed are prepared. Add the Neon connection strings to the private `server/.env` file before applying the migration and seed. The migration has not yet been applied because this workspace has no `server/.env`. No authentication has been implemented; that remains Phase 3. Dashboard names and figures are illustrative preview content.
 
 For local development, start the server and client in separate terminals. Vite forwards `/api` requests to `http://localhost:5000` by default:
 
@@ -66,8 +66,13 @@ If the API is hosted on a different origin, copy `client/.env.example` to `clien
    cd ../server
    npm install
    ```
-2. Copy `server/.env.example` to `server/.env` and add your Neon connection string and a strong JWT secret. Never commit `.env`.
-3. Configure the Prisma datasource and schema in `server/prisma/schema.prisma` as we implement the database step.
+2. Copy `server/.env.example` to `server/.env`. Set `DATABASE_URL` to the pooled Neon URL and `DIRECT_URL` to the direct, unpooled Neon URL. Keep `server/.env` private; it is ignored by Git. Set a strong `JWT_SECRET` before starting Phase 3 authentication.
+3. From `server/`, generate Prisma Client, apply the checked-in migrations, and seed the single office:
+   ```bash
+   npm run prisma:generate
+   npm run prisma:migrate
+   npm run prisma:seed
+   ```
 4. Run the frontend and backend in separate terminals:
    ```bash
    # Terminal 1
