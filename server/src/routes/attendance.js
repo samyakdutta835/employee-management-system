@@ -1,0 +1,273 @@
+import { Router } from 'express';
+import { prisma } from '../config/prisma.js';
+import { requireAuth, requirePermission } from '../middleware/auth.js';
+import { asyncHandler, HttpError } from '../utils/http.js';
+
+const router = Router();
+const EMPLOYEE_SELECT = { id: true, firstName: true, lastName: true, email: true, jobTitle: true, employeeCode: true, role: true };
+const ATTENDANCE_SELECT = {
+  id: true,
+  userId: true,
+  workDate: true,
+  checkInAt: true,
+  checkOutAt: true,
+  createdAt: true,
+  updatedAt: true,
+};
+
+router.use(requireAuth, asyncHandler(async (req, _res, next) => {
+  const offices = await prisma.$queryRaw`
+    SELECT "timeZone", "workingDays", "workDayStart", "workDayEnd"
+    FROM "Office"
+    WHERE "id" = ${req.auth.user.officeId}::uuid
+  `;
+  if (!offices.length) throw new HttpError(404, 'The office work schedule was not found.');
+  const office = offices[0];
+  req.attendanceOffice = {
+    timeZone: office.timeZone,
+    workingDays: office.workingDays.map(Number),
+    workDayStart: office.workDayStart,
+    workDayEnd: office.workDayEnd,
+  };
+  next();
+}));
+
+function dateKey(date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function parseDate(value, label) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    throw new HttpError(400, `${label} must use YYYY-MM-DD format.`);
+  }
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime()) || dateKey(parsed) !== value) throw new HttpError(400, `${label} is not a valid calendar date.`);
+  return parsed;
+}
+
+function officeDateInfo(now, office) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: office.timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  const key = `${values.year}-${values.month}-${values.day}`;
+  const workDate = parseDate(key, 'Office date');
+  const jsWeekday = workDate.getUTCDay();
+  return { key, workDate, weekday: jsWeekday === 0 ? 7 : jsWeekday };
+}
+
+function officeWeekday(workDate) {
+  const weekday = workDate.getUTCDay();
+  return weekday === 0 ? 7 : weekday;
+}
+
+function parsePositiveInt(value, fallback, max) {
+  if (value === undefined) return fallback;
+  if (typeof value !== 'string' || !/^\d+$/.test(value)) throw new HttpError(400, 'Page and pageSize must be positive whole numbers.');
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > max) throw new HttpError(400, `Choose a value between 1 and ${max}.`);
+  return parsed;
+}
+
+function dateRange(query, defaultFrom, defaultTo) {
+  const from = query.from === undefined ? defaultFrom : parseDate(query.from, 'from');
+  const to = query.to === undefined ? defaultTo : parseDate(query.to, 'to');
+  if (from > to) throw new HttpError(400, 'The from date must be on or before the to date.');
+  const spanDays = (to.getTime() - from.getTime()) / 86_400_000;
+  if (spanDays > 366) throw new HttpError(400, 'Choose a date range of one year or less.');
+  return { from, to };
+}
+
+function workRules(office) {
+  return {
+    timeZone: office.timeZone,
+    workingDays: office.workingDays,
+    workDayStart: office.workDayStart,
+    workDayEnd: office.workDayEnd,
+  };
+}
+
+function attendanceView(record, withEmployee = false) {
+  if (!record) return null;
+  return {
+    id: record.id,
+    userId: record.userId,
+    workDate: dateKey(record.workDate),
+    checkInAt: record.checkInAt,
+    checkOutAt: record.checkOutAt,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+    ...(withEmployee ? { employee: record.user } : {}),
+  };
+}
+
+function parseInstant(value, field) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T.+(?:Z|[+-]\d{2}:\d{2})$/.test(value)) {
+    throw new HttpError(400, `${field} must be an ISO timestamp with a timezone.`);
+  }
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) throw new HttpError(400, `${field} is not a valid timestamp.`);
+  return parsed;
+}
+
+function subtractCalendarDays(date, count) {
+  const result = new Date(date);
+  result.setUTCDate(result.getUTCDate() - count);
+  return result;
+}
+
+router.get('/me', asyncHandler(async (req, res) => {
+  const office = req.attendanceOffice;
+  const today = officeDateInfo(new Date(), office);
+  const { from, to } = dateRange(req.query, subtractCalendarDays(today.workDate, 29), today.workDate);
+  const page = parsePositiveInt(req.query.page, 1, 1_000_000);
+  const pageSize = parsePositiveInt(req.query.pageSize, 15, 100);
+  const where = { userId: req.auth.user.id, workDate: { gte: from, lte: to } };
+
+  const [todayRecord, openRecord, total, records] = await Promise.all([
+    prisma.attendance.findFirst({ where: { userId: req.auth.user.id, workDate: today.workDate }, select: ATTENDANCE_SELECT }),
+    prisma.attendance.findFirst({ where: { userId: req.auth.user.id, checkOutAt: null }, orderBy: [{ workDate: 'desc' }, { checkInAt: 'desc' }], select: ATTENDANCE_SELECT }),
+    prisma.attendance.count({ where }),
+    prisma.attendance.findMany({ where, orderBy: [{ workDate: 'desc' }, { checkInAt: 'desc' }], skip: (page - 1) * pageSize, take: pageSize, select: ATTENDANCE_SELECT }),
+  ]);
+
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    today: { workDate: today.key, isWorkingDay: office.workingDays.includes(today.weekday), attendance: attendanceView(todayRecord) },
+    openAttendance: attendanceView(openRecord),
+    workRules: workRules(office),
+    history: records.map((record) => attendanceView(record)),
+    pagination: { page, pageSize, total, pageCount: Math.ceil(total / pageSize) },
+    range: { from: dateKey(from), to: dateKey(to) },
+  });
+}));
+
+router.post('/check-in', asyncHandler(async (req, res) => {
+  const office = req.attendanceOffice;
+  const now = new Date();
+  const today = officeDateInfo(now, office);
+  const openRecord = await prisma.attendance.findFirst({ where: { userId: req.auth.user.id, checkOutAt: null }, select: { id: true } });
+  if (openRecord) throw new HttpError(409, 'Check out of your current attendance record before starting another.', 'OPEN_ATTENDANCE_EXISTS');
+  if (!office.workingDays.includes(today.weekday)) throw new HttpError(409, 'Today is not a scheduled office work day.', 'NON_WORKING_DAY');
+
+  try {
+    const record = await prisma.attendance.create({
+      data: { userId: req.auth.user.id, workDate: today.workDate, checkInAt: now },
+      select: ATTENDANCE_SELECT,
+    });
+    res.status(201).json({ attendance: attendanceView(record), today: { workDate: today.key, isWorkingDay: true }, workRules: workRules(office) });
+  } catch (error) {
+    if (error.code === 'P2002') throw new HttpError(409, 'You already checked in for this office work day.', 'ALREADY_CHECKED_IN');
+    throw error;
+  }
+}));
+
+router.post('/check-out', asyncHandler(async (req, res) => {
+  const current = await prisma.attendance.findFirst({
+    where: { userId: req.auth.user.id, checkOutAt: null },
+    orderBy: [{ workDate: 'desc' }, { checkInAt: 'desc' }],
+    select: ATTENDANCE_SELECT,
+  });
+  if (!current) throw new HttpError(409, 'There is no open attendance record to check out.', 'NO_OPEN_ATTENDANCE');
+
+  const now = new Date();
+  if (now < current.checkInAt) throw new HttpError(409, 'The office clock is earlier than your check-in time.', 'INVALID_CHECK_OUT_TIME');
+  const result = await prisma.attendance.updateMany({ where: { id: current.id, checkOutAt: null }, data: { checkOutAt: now } });
+  if (!result.count) throw new HttpError(409, 'This attendance record was already checked out.', 'ALREADY_CHECKED_OUT');
+  const record = await prisma.attendance.findUnique({ where: { id: current.id }, select: ATTENDANCE_SELECT });
+  res.json({ attendance: attendanceView(record) });
+}));
+
+router.get('/team', requirePermission('REVIEW_ATTENDANCE'), asyncHandler(async (req, res) => {
+  const office = req.attendanceOffice;
+  const today = officeDateInfo(new Date(), office);
+  const { from, to } = dateRange(req.query, today.workDate, today.workDate);
+  const page = parsePositiveInt(req.query.page, 1, 1_000_000);
+  const pageSize = parsePositiveInt(req.query.pageSize, 25, 100);
+  const search = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  if (search.length > 100) throw new HttpError(400, 'Search must be 100 characters or fewer.');
+  const where = { workDate: { gte: from, lte: to }, user: { officeId: req.auth.user.officeId } };
+  if (req.query.employeeId !== undefined) {
+    if (typeof req.query.employeeId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.query.employeeId)) {
+      throw new HttpError(400, 'Employee id is invalid.');
+    }
+    where.userId = req.query.employeeId;
+  }
+  if (search) {
+    where.user = {
+      ...where.user,
+      OR: [
+        { firstName: { contains: search, mode: 'insensitive' } },
+        { lastName: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } },
+        { employeeCode: { contains: search, mode: 'insensitive' } },
+      ],
+    };
+  }
+
+  const select = { ...ATTENDANCE_SELECT, user: { select: EMPLOYEE_SELECT } };
+  const [total, records] = await Promise.all([
+    prisma.attendance.count({ where }),
+    prisma.attendance.findMany({ where, select, orderBy: [{ workDate: 'desc' }, { checkInAt: 'desc' }], skip: (page - 1) * pageSize, take: pageSize }),
+  ]);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    attendance: records.map((record) => attendanceView(record, true)),
+    workRules: workRules(office),
+    pagination: { page, pageSize, total, pageCount: Math.ceil(total / pageSize) },
+    range: { from: dateKey(from), to: dateKey(to) },
+  });
+}));
+
+router.patch('/:id', requirePermission('REVIEW_ATTENDANCE'), asyncHandler(async (req, res) => {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.params.id)) throw new HttpError(400, 'Attendance id is invalid.');
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Provide attendance correction fields.');
+  const allowed = new Set(['checkInAt', 'checkOutAt', 'reason']);
+  const invalid = Object.keys(body).filter((key) => !allowed.has(key));
+  if (invalid.length) throw new HttpError(400, `These fields cannot be changed here: ${invalid.join(', ')}.`);
+  const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+  if (reason.length < 5 || reason.length > 500) throw new HttpError(400, 'Provide a correction reason between 5 and 500 characters.');
+  if (!Object.hasOwn(body, 'checkInAt') && !Object.hasOwn(body, 'checkOutAt')) throw new HttpError(400, 'Choose a check-in or check-out time to correct.');
+
+  const existing = await prisma.attendance.findFirst({
+    where: { id: req.params.id, user: { officeId: req.auth.user.officeId } },
+    select: ATTENDANCE_SELECT,
+  });
+  if (!existing) throw new HttpError(404, 'Attendance record was not found.');
+
+  const data = {};
+  if (Object.hasOwn(body, 'checkInAt')) data.checkInAt = parseInstant(body.checkInAt, 'checkInAt');
+  if (Object.hasOwn(body, 'checkOutAt')) data.checkOutAt = body.checkOutAt === null ? null : parseInstant(body.checkOutAt, 'checkOutAt');
+  const nextCheckIn = data.checkInAt ?? existing.checkInAt;
+  const nextCheckOut = Object.hasOwn(data, 'checkOutAt') ? data.checkOutAt : existing.checkOutAt;
+  const office = req.attendanceOffice;
+  const correctedWorkDate = officeDateInfo(nextCheckIn, office).key;
+  if (correctedWorkDate !== dateKey(existing.workDate)) throw new HttpError(400, 'A correction must keep check-in on the recorded office work date.');
+  if (!office.workingDays.includes(officeWeekday(existing.workDate))) throw new HttpError(400, 'The recorded work date is not a scheduled office work day.');
+  if (nextCheckOut && nextCheckOut < nextCheckIn) throw new HttpError(400, 'Check-out must be on or after check-in.');
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const record = await tx.attendance.update({ where: { id: existing.id }, data, select: ATTENDANCE_SELECT });
+    await tx.auditLog.create({
+      data: {
+        actorId: req.auth.user.id,
+        action: 'ATTENDANCE_CORRECTED',
+        targetType: 'Attendance',
+        targetId: record.id,
+        details: {
+          reason,
+          previous: { checkInAt: existing.checkInAt.toISOString(), checkOutAt: existing.checkOutAt?.toISOString() ?? null },
+          updated: { checkInAt: record.checkInAt.toISOString(), checkOutAt: record.checkOutAt?.toISOString() ?? null },
+        },
+      },
+    });
+    return record;
+  });
+  res.json({ attendance: attendanceView(updated) });
+}));
+
+export default router;

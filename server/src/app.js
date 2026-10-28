@@ -5,6 +5,7 @@ import morgan from 'morgan';
 import authRoutes from './routes/auth.js';
 import approvalRoutes from './routes/approvals.js';
 import employeeRoutes from './routes/employees.js';
+import attendanceRoutes from './routes/attendance.js';
 import { HttpError } from './utils/http.js';
 
 const app = express();
@@ -52,6 +53,7 @@ app.get('/api/health', (_req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/approvals', approvalRoutes);
 app.use('/api/employees', employeeRoutes);
+app.use('/api/attendance', attendanceRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'Route not found' });

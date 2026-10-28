@@ -23,6 +23,7 @@ import { getApiHealth } from './services/health.js';
 import { authApi } from './services/auth.js';
 import AuthScreen from './components/AuthScreen.jsx';
 import ApprovalsPanel from './components/ApprovalsPanel.jsx';
+import AttendancePanel from './components/AttendancePanel.jsx';
 import PeoplePanel from './components/PeoplePanel.jsx';
 import ProfilePanel from './components/ProfilePanel.jsx';
 import { useTheme } from './context/ThemeContext.jsx';
@@ -469,6 +470,8 @@ export default function App() {
             ? <Dashboard onNavigate={closeMobileNav} canManageEmployees={canManageEmployees} />
             : activePage === 'profile'
               ? <ProfilePanel user={auth.user} onUpdated={updateAuthenticatedUser} />
+              : activePage === 'attendance'
+                ? <AttendancePanel user={auth.user} />
               : activePage === 'people' && canManageEmployees
                 ? <PeoplePanel user={auth.user} onCurrentUserUpdated={updateAuthenticatedUser} />
                 : activePage === 'people'
