@@ -34,7 +34,7 @@ We will complete and review one phase at a time. The initial release is for one 
 
 ### Current position
 
-**Phase 1 foundation is in place. Phase 2 is in progress:** the initial single-office Prisma schema, first migration, and idempotent office seed are prepared. Add the Neon connection strings to the private `server/.env` file before applying the migration and seed. The migration has not yet been applied because this workspace has no `server/.env`. No authentication has been implemented; that remains Phase 3. Dashboard names and figures are illustrative preview content.
+**Phases 1 and 2 are complete.** The single-office Prisma schema, initial migration, and idempotent office seed are in place. The development app connects to the `worklance_dev` database in Neon; its migration has been applied and the main office seeded. The pre-existing `neondb` database had a different schema and migration history, so it was left untouched. **Next: Phase 3, authentication and approvals.** Replace the placeholder `JWT_SECRET` in the private `server/.env` before implementing authentication. Dashboard names and figures remain illustrative preview content.
 
 For local development, start the server and client in separate terminals. Vite forwards `/api` requests to `http://localhost:5000` by default:
 
@@ -66,7 +66,7 @@ If the API is hosted on a different origin, copy `client/.env.example` to `clien
    cd ../server
    npm install
    ```
-2. Copy `server/.env.example` to `server/.env`. Set `DATABASE_URL` to the pooled Neon URL and `DIRECT_URL` to the direct, unpooled Neon URL. Keep `server/.env` private; it is ignored by Git. Set a strong `JWT_SECRET` before starting Phase 3 authentication.
+2. In Neon, create a separate development database named `worklance_dev` (for example, from the SQL Editor with `CREATE DATABASE worklance_dev;`). Copy `server/.env.example` to `server/.env`; set `DATABASE_URL` to the pooled URL and `DIRECT_URL` to the direct, unpooled URL for `worklance_dev`. Keep `server/.env` private; it is ignored by Git. Set a strong `JWT_SECRET` before starting Phase 3 authentication.
 3. From `server/`, generate Prisma Client, apply the checked-in migrations, and seed the single office:
    ```bash
    npm run prisma:generate
