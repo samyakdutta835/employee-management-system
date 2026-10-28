@@ -1,0 +1,128 @@
+import { useState } from 'react';
+import { ArrowRight, BadgeCheck, Building2, KeyRound, ShieldCheck, UsersRound } from 'lucide-react';
+import { authApi } from '../services/auth.js';
+
+const inputClass = 'mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-forest-500 focus:ring-4 focus:ring-forest-500/10 dark:border-white/10 dark:bg-[#090a0a] dark:text-white dark:focus:border-forest-300 dark:focus:ring-forest-300/10';
+
+function Field({ label, ...props }) {
+  return <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">{label}<input className={inputClass} {...props} /></label>;
+}
+
+function PendingNotice({ email, onBack }) {
+  return (
+    <section className="rounded-2xl border border-forest-200 bg-forest-50/70 p-5 dark:border-forest-300/20 dark:bg-forest-300/[0.06]" role="status">
+      <span className="grid size-10 place-items-center rounded-xl bg-white text-forest-800 shadow-sm dark:bg-white/[0.06] dark:text-forest-200"><BadgeCheck size={19} /></span>
+      <h2 className="mt-4 text-lg font-semibold tracking-tight text-slate-950 dark:text-white">Request received</h2>
+      <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">Your employee account for <strong>{email}</strong> is waiting for the proprietor to review it. You can sign in after approval.</p>
+      <button type="button" onClick={onBack} className="mt-5 text-sm font-semibold text-forest-900 hover:underline dark:text-forest-200">Back to sign in</button>
+    </section>
+  );
+}
+
+export default function AuthScreen({ setupAvailable, officeName, onAuthenticated }) {
+  const [mode, setMode] = useState(setupAvailable ? 'setup' : 'login');
+  const [pendingEmail, setPendingEmail] = useState('');
+  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', phone: '', jobTitle: '', password: '', setupToken: '' });
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const isSignup = mode === 'signup';
+  const isSetup = mode === 'setup';
+
+  function setField(event) {
+    setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
+  }
+
+  function changeMode(nextMode) {
+    setError('');
+    setPendingEmail('');
+    setMode(nextMode);
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      if (isSetup) {
+        const { user } = await authApi.setupProprietor({
+          setupToken: form.setupToken,
+          firstName: form.firstName,
+          lastName: form.lastName,
+          email: form.email,
+          password: form.password,
+        });
+        onAuthenticated(user);
+      } else if (isSignup) {
+        await authApi.signup({
+          firstName: form.firstName,
+          lastName: form.lastName,
+          email: form.email,
+          phone: form.phone,
+          jobTitle: form.jobTitle,
+          password: form.password,
+        });
+        setPendingEmail(form.email.trim());
+      } else {
+        const { user } = await authApi.login({ email: form.email, password: form.password });
+        onAuthenticated(user);
+      }
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const title = isSetup ? 'Set up your workspace' : isSignup ? 'Request an employee account' : 'Welcome back';
+  const intro = isSetup
+    ? 'Create the first proprietor account for your office.'
+    : isSignup
+      ? 'Your request will be sent to the proprietor for approval.'
+      : 'Sign in to continue to your Worklance workspace.';
+
+  return (
+    <main className="app-shell grid min-h-screen place-items-center px-4 py-10 text-slate-900 antialiased dark:text-slate-100 sm:px-6">
+      <div className="grid w-full max-w-5xl overflow-hidden rounded-[28px] border border-slate-200/80 bg-white shadow-[0_20px_80px_rgba(15,23,42,0.08)] dark:border-white/10 dark:bg-[#0b0d0c] dark:shadow-[0_28px_100px_rgba(0,0,0,0.55)] md:grid-cols-[0.9fr_1.1fr]">
+        <aside className="relative hidden overflow-hidden bg-[#0a0b0a] p-9 text-white md:flex md:flex-col md:justify-between lg:p-12">
+          <div className="pointer-events-none absolute -right-24 -top-24 size-80 rounded-full border-[42px] border-white/[0.035]" />
+          <div className="pointer-events-none absolute -bottom-24 -left-16 size-80 rounded-full border border-copper-300/15" />
+          <div className="relative flex items-center gap-3">
+            <span className="grid size-10 place-items-center rounded-[14px] bg-forest-300 text-[#10221f]"><UsersRound size={20} strokeWidth={2.4} /></span>
+            <span><span className="block text-lg font-bold tracking-tight">worklance</span><span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">People, in sync</span></span>
+          </div>
+          <div className="relative py-12">
+            <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.13em] text-forest-200"><ShieldCheck size={13} /> {isSetup ? 'Controlled first setup' : 'A calmer workday'}</p>
+            <h1 className="mt-5 max-w-sm text-4xl font-semibold leading-[1.08] tracking-[-0.055em]">People operations, with room to breathe.</h1>
+            <p className="mt-4 max-w-sm text-sm leading-6 text-white/55">A considered home for your team, everyday requests, and the decisions that keep work moving.</p>
+          </div>
+          <div className="relative flex items-center gap-2 text-xs text-white/45"><Building2 size={15} /> {officeName || 'Worklance Main Office'}</div>
+        </aside>
+
+        <section className="p-6 sm:p-9 lg:p-12">
+          <div className="mb-8 flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400 md:hidden"><span className="grid size-8 place-items-center rounded-xl bg-forest-800 text-white"><UsersRound size={16} /></span> worklance</div>
+          {pendingEmail ? <PendingNotice email={pendingEmail} onBack={() => changeMode('login')} /> : <>
+            <div className="mb-7">
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-forest-800 dark:text-forest-300">{isSetup ? 'First-time setup' : 'Secure workspace access'}</p>
+              <h2 className="mt-2 text-2xl font-semibold tracking-[-0.04em] text-slate-950 dark:text-white">{title}</h2>
+              <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">{intro}</p>
+            </div>
+
+            <form onSubmit={submit} className="space-y-4">
+              {isSetup && <div className="rounded-xl border border-copper-300/60 bg-copper-50/50 p-3.5 text-xs leading-5 text-slate-600 dark:border-copper-300/15 dark:bg-copper-300/[0.05] dark:text-slate-300"><div className="flex items-center gap-2 font-semibold text-slate-800 dark:text-white"><KeyRound size={14} /> Setup key required</div><p className="mt-1.5">Copy <code className="rounded bg-black/[0.05] px-1 dark:bg-white/10">PROPRIETOR_SETUP_TOKEN</code> from your private <code className="rounded bg-black/[0.05] px-1 dark:bg-white/10">server/.env</code> file.</p></div>}
+              {(isSetup || isSignup) && <div className="grid gap-3 sm:grid-cols-2"><Field label="First name" name="firstName" autoComplete="given-name" maxLength={80} value={form.firstName} onChange={setField} required /><Field label="Last name" name="lastName" autoComplete="family-name" maxLength={80} value={form.lastName} onChange={setField} required /></div>}
+              {isSetup && <Field label="Proprietor setup key" name="setupToken" type="password" autoComplete="off" value={form.setupToken} onChange={setField} required />}
+              <Field label="Work email" name="email" type="email" autoComplete="email" maxLength={320} value={form.email} onChange={setField} required />
+              {isSignup && <div className="grid gap-3 sm:grid-cols-2"><Field label="Job title (optional)" name="jobTitle" maxLength={100} value={form.jobTitle} onChange={setField} /><Field label="Phone (optional)" name="phone" type="tel" maxLength={32} autoComplete="tel" value={form.phone} onChange={setField} /></div>}
+              <Field label="Password" name="password" type="password" autoComplete={isSignup || isSetup ? 'new-password' : 'current-password'} minLength={12} maxLength={128} value={form.password} onChange={setField} required />
+              {(isSignup || isSetup) && <p className="-mt-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">Use at least 12 characters. Your password is securely hashed before it is stored.</p>}
+              {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs leading-5 text-rose-700 dark:border-rose-300/15 dark:bg-rose-300/[0.06] dark:text-rose-200">{error}</p>}
+              <button type="submit" disabled={loading} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest-900 px-4 text-sm font-semibold text-white shadow-md shadow-forest-900/15 transition hover:bg-forest-950 disabled:cursor-wait disabled:opacity-60 dark:bg-forest-300 dark:text-[#10221f] dark:hover:bg-forest-200">{loading ? 'Please wait…' : isSetup ? 'Create proprietor account' : isSignup ? 'Send account request' : 'Sign in'} <ArrowRight size={15} /></button>
+            </form>
+
+            {!isSetup && <div className="mt-6 border-t border-slate-100 pt-5 text-center text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">{isSignup ? 'Already approved?' : 'New to this workspace?'} <button type="button" onClick={() => changeMode(isSignup ? 'login' : 'signup')} className="font-semibold text-forest-900 hover:underline dark:text-forest-200">{isSignup ? 'Sign in' : 'Request an account'}</button></div>}
+          </>}
+        </section>
+      </div>
+    </main>
+  );
+}

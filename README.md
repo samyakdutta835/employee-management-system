@@ -7,7 +7,7 @@ A single-office employee management application built with **PERN**, **JavaScrip
 - Backend: Node.js + Express, JavaScript
 - Database: PostgreSQL hosted on Neon
 - ORM: Prisma
-- Authentication: planned with password hashing, secure sessions/token handling, and server-enforced role-based access
+- Authentication: scrypt password hashing, opaque server-side sessions, HttpOnly cookies, and server-enforced role/permission checks
 
 ## Roles and account access
 - **Proprietor:** full access to company data, users, role assignments, policies, and settings.
@@ -34,7 +34,7 @@ We will complete and review one phase at a time. The initial release is for one 
 
 ### Current position
 
-**Phases 1 and 2 are complete.** The single-office Prisma schema, initial migration, and idempotent office seed are in place. The development app connects to the `worklance_dev` database in Neon; its migration has been applied and the main office seeded. The pre-existing `neondb` database had a different schema and migration history, so it was left untouched. **Next: Phase 3, authentication and approvals.** Replace the placeholder `JWT_SECRET` in the private `server/.env` before implementing authentication. Dashboard names and figures remain illustrative preview content.
+**Phases 1 and 2 are complete; Phase 3 implementation is in place.** The single-office Prisma schema, migrations, and idempotent office seed are in place. The development app connects to the `worklance_dev` database in Neon; its migrations have been applied and the main office seeded. The pre-existing `neondb` database had a different schema and migration history, so it was left untouched. Phase 3 provides first-proprietor setup, employee registration and approval, login/logout, server-side sessions, and role/permission checks. Create the first proprietor through the setup screen before using the workspace. Dashboard names and figures remain illustrative preview content until later phases connect live data.
 
 For local development, start the server and client in separate terminals. Vite forwards `/api` requests to `http://localhost:5000` by default:
 
@@ -66,13 +66,14 @@ If the API is hosted on a different origin, copy `client/.env.example` to `clien
    cd ../server
    npm install
    ```
-2. In Neon, create a separate development database named `worklance_dev` (for example, from the SQL Editor with `CREATE DATABASE worklance_dev;`). Copy `server/.env.example` to `server/.env`; set `DATABASE_URL` to the pooled URL and `DIRECT_URL` to the direct, unpooled URL for `worklance_dev`. Keep `server/.env` private; it is ignored by Git. Set a strong `JWT_SECRET` before starting Phase 3 authentication.
+2. In Neon, create a separate development database named `worklance_dev` (for example, from the SQL Editor with `CREATE DATABASE worklance_dev;`). Copy `server/.env.example` to `server/.env`; set `DATABASE_URL` to the pooled URL and `DIRECT_URL` to the direct, unpooled URL for `worklance_dev`. Keep `server/.env` private; it is ignored by Git. Generate a random `PROPRIETOR_SETUP_TOKEN` with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"` and save it in `server/.env`. The first account setup form asks for this value from the private environment file; setup becomes unavailable after a proprietor is created.
 3. From `server/`, generate Prisma Client, apply the checked-in migrations, and seed the single office:
    ```bash
    npm run prisma:generate
    npm run prisma:migrate
    npm run prisma:seed
    ```
+   For a deployed environment, use `npm run prisma:deploy` to apply checked-in migrations without resetting data.
 4. Run the frontend and backend in separate terminals:
    ```bash
    # Terminal 1
@@ -86,3 +87,10 @@ If the API is hosted on a different origin, copy `client/.env.example` to `clien
    ```
 
 This ZIP is a starter scaffold, not a completed or production-ready system. We will implement and verify each feature step by step.
+
+## Phase 3 setup notes
+
+- Keep `PROPRIETOR_SETUP_TOKEN` private. Use a randomly generated value at least 32 characters long and do not commit `server/.env`.
+- Start the API and client, open the client, and create the first proprietor with the setup key. After that account exists, create additional employee accounts through registration; a proprietor reviews them in **Approvals**.
+- Sessions are stored server-side and the browser receives only an HttpOnly cookie. Session records expire after seven days and are revoked on logout.
+- Senior staff access is assigned by the proprietor from **Approvals & access**. The API does not allow assigning the proprietor role through staff management.

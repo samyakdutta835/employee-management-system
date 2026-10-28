@@ -6,10 +6,10 @@ import {
   CalendarDays,
   Check,
   ChevronDown,
-  CircleHelp,
   Clock3,
   FileClock,
   LayoutDashboard,
+  LogOut,
   Menu,
   MoonStar,
   Settings2,
@@ -20,6 +20,9 @@ import {
   X,
 } from 'lucide-react';
 import { getApiHealth } from './services/health.js';
+import { authApi } from './services/auth.js';
+import AuthScreen from './components/AuthScreen.jsx';
+import ApprovalsPanel from './components/ApprovalsPanel.jsx';
 import { useTheme } from './context/ThemeContext.jsx';
 
 const sections = [
@@ -27,15 +30,15 @@ const sections = [
     label: 'Workspace',
     items: [
       { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-      { id: 'people', label: 'People', icon: UsersRound, count: '34' },
+      { id: 'people', label: 'People', icon: UsersRound },
       { id: 'attendance', label: 'Attendance', icon: Clock3 },
-      { id: 'leave', label: 'Time off', icon: CalendarDays, count: '4' },
+      { id: 'leave', label: 'Time off', icon: CalendarDays },
     ],
   },
   {
     label: 'Manage',
     items: [
-      { id: 'approvals', label: 'Approvals', icon: FileClock, count: '3', attention: true },
+      { id: 'approvals', label: 'Approvals', icon: FileClock },
       { id: 'settings', label: 'Settings', icon: Settings2 },
     ],
   },
@@ -95,7 +98,9 @@ function Brand() {
   );
 }
 
-function Sidebar({ activePage, onNavigate, mobileOpen, onClose }) {
+function Sidebar({ activePage, onNavigate, mobileOpen, onClose, user, onSignOut }) {
+  const initials = `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}`.toUpperCase();
+  const roleLabel = user.role === 'PROPRIETOR' ? 'Proprietor' : user.role === 'SENIOR_STAFF' ? 'Senior staff' : 'Employee';
   return (
     <>
       {mobileOpen && <button className="fixed inset-0 z-40 bg-slate-950/45 backdrop-blur-[2px] lg:hidden" aria-label="Close navigation" onClick={onClose} />}
@@ -119,7 +124,7 @@ function Sidebar({ activePage, onNavigate, mobileOpen, onClose }) {
         </div>
 
         <nav aria-label="Main navigation" className="mt-8 flex-1 space-y-7 overflow-y-auto">
-          {sections.map((section) => (
+          {sections.map((section) => ({ ...section, items: section.items.filter((item) => item.id !== 'approvals' || user.role === 'PROPRIETOR') })).map((section) => (
             <div key={section.label}>
               <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.15em] text-slate-400">{section.label}</p>
               <div className="space-y-1">
@@ -153,12 +158,12 @@ function Sidebar({ activePage, onNavigate, mobileOpen, onClose }) {
         </div>
 
         <div className="mt-4 flex items-center gap-3 border-t border-slate-100 px-2 pt-4 dark:border-white/10">
-          <span className="grid size-9 place-items-center rounded-full bg-slate-900 text-xs font-bold text-white dark:bg-[#0b0d0c] dark:ring-1 dark:ring-white/15">W</span>
+          <span className="grid size-9 place-items-center rounded-full bg-forest-100 text-xs font-bold text-forest-900 dark:bg-forest-300/15 dark:text-forest-200">{initials}</span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-xs font-semibold text-slate-800 dark:text-slate-100">Workspace admin</span>
-            <span className="mt-0.5 block text-[10px] text-slate-500 dark:text-slate-400">Admin preview</span>
+            <span className="block truncate text-xs font-semibold text-slate-800 dark:text-slate-100">{user.firstName} {user.lastName}</span>
+            <span className="mt-0.5 block text-[10px] text-slate-500 dark:text-slate-400">{roleLabel}</span>
           </span>
-          <CircleHelp size={17} className="text-slate-400" aria-label="Help" />
+          <button type="button" onClick={onSignOut} className="grid size-8 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/[0.06] dark:hover:text-white" aria-label="Sign out" title="Sign out"><LogOut size={16} /></button>
         </div>
       </aside>
     </>
@@ -193,7 +198,8 @@ function ApiStatus({ refreshKey, onRetry }) {
   );
 }
 
-function Header({ page, onOpenMenu, theme, onToggleTheme, refreshKey, onRetryApi }) {
+function Header({ page, onOpenMenu, theme, onToggleTheme, refreshKey, onRetryApi, user }) {
+  const initials = `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}`.toUpperCase();
   return (
     <header className="sticky top-0 z-30 flex h-[70px] items-center justify-between border-b border-slate-200/80 bg-[#f6f4ed]/90 px-4 backdrop-blur-xl dark:border-white/10 dark:bg-[#000000]/90 sm:px-7 lg:px-9">
       <div className="flex min-w-0 items-center gap-3">
@@ -212,7 +218,7 @@ function Header({ page, onOpenMenu, theme, onToggleTheme, refreshKey, onRetryApi
         <button type="button" onClick={onToggleTheme} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} className="grid size-9 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b0d0c] dark:text-slate-300 dark:hover:bg-white/[0.08]">
           {theme === 'dark' ? <Sun size={17} /> : <MoonStar size={17} />}
         </button>
-        <span aria-label="Workspace profile" className="ml-1 grid size-8 place-items-center rounded-full bg-forest-100 text-[11px] font-bold text-forest-900 ring-2 ring-white dark:bg-forest-300/15 dark:text-forest-200 dark:ring-[#000000]">WA</span>
+        <span aria-label={`${user.firstName} ${user.lastName}`} title={`${user.firstName} ${user.lastName}`} className="ml-1 grid size-8 place-items-center rounded-full bg-forest-100 text-[11px] font-bold text-forest-900 ring-2 ring-white dark:bg-forest-300/15 dark:text-forest-200 dark:ring-[#000000]">{initials}</span>
       </div>
     </header>
   );
@@ -222,7 +228,7 @@ function PreviewBanner() {
   return (
     <div className="mb-5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-forest-200 bg-forest-50/80 px-3.5 py-2.5 text-[11px] leading-5 text-forest-950 dark:border-white/10 dark:bg-[#0b0d0c] dark:text-forest-200">
       <span className="rounded-md bg-forest-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-forest-900 dark:bg-[#0b0d0c] dark:text-forest-200 dark:ring-1 dark:ring-white/10">Preview</span>
-      <span>Dashboard figures and names are sample content while the database is being built.</span>
+      <span>Illustrative dashboard content. Live employee, attendance, and leave data will arrive in later phases.</span>
     </div>
   );
 }
@@ -394,6 +400,21 @@ export default function App() {
   const [activePage, setActivePage] = useState(() => window.location.hash.slice(1) || 'overview');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [apiRefreshKey, setApiRefreshKey] = useState(0);
+  const [auth, setAuth] = useState({ loading: true, user: null, setupAvailable: false, officeName: 'Worklance Main Office' });
+
+  useEffect(() => {
+    let mounted = true;
+    Promise.allSettled([authApi.setupStatus(), authApi.me()]).then(([setupResult, meResult]) => {
+      if (!mounted) return;
+      setAuth({
+        loading: false,
+        user: meResult.status === 'fulfilled' ? meResult.value.user : null,
+        setupAvailable: setupResult.status === 'fulfilled' ? setupResult.value.setupAvailable : false,
+        officeName: setupResult.status === 'fulfilled' ? setupResult.value.officeName : 'Worklance Main Office',
+      });
+    });
+    return () => { mounted = false; };
+  }, []);
 
   useEffect(() => {
     const updatePage = () => setActivePage(window.location.hash.slice(1) || 'overview');
@@ -405,15 +426,33 @@ export default function App() {
   const navigateToOverview = useCallback(() => { window.location.hash = 'overview'; }, []);
   const page = pages[activePage] ?? pages.overview;
 
+  const handleSignOut = useCallback(async () => {
+    try { await authApi.logout(); } catch { /* Sign out locally even when the API is unavailable. */ }
+    setAuth((current) => ({ ...current, user: null }));
+    setActivePage('overview');
+    window.location.hash = 'overview';
+  }, []);
+
+  if (auth.loading) {
+    return <main className="app-shell grid min-h-screen place-items-center text-slate-500 dark:text-slate-400"><span className="inline-flex items-center gap-2 text-sm"><span className="size-2 animate-pulse rounded-full bg-forest-600" /> Connecting securely to Worklance…</span></main>;
+  }
+  if (!auth.user) {
+    return <AuthScreen setupAvailable={auth.setupAvailable} officeName={auth.officeName} onAuthenticated={(user) => setAuth((current) => ({ ...current, user, setupAvailable: false }))} />;
+  }
+
   return (
     <div className="app-shell min-h-screen text-slate-900 antialiased transition-colors dark:text-slate-100">
-      <Sidebar activePage={activePage} onNavigate={closeMobileNav} mobileOpen={mobileOpen} onClose={closeMobileNav} />
+      <Sidebar activePage={activePage} onNavigate={closeMobileNav} mobileOpen={mobileOpen} onClose={closeMobileNav} user={auth.user} onSignOut={handleSignOut} />
       <div className="min-h-screen lg:pl-[268px]">
-        <Header page={page} onOpenMenu={() => setMobileOpen(true)} theme={theme} onToggleTheme={toggleTheme} refreshKey={apiRefreshKey} onRetryApi={() => setApiRefreshKey((key) => key + 1)} />
+        <Header page={page} onOpenMenu={() => setMobileOpen(true)} theme={theme} onToggleTheme={toggleTheme} refreshKey={apiRefreshKey} onRetryApi={() => setApiRefreshKey((key) => key + 1)} user={auth.user} />
         <main className="px-4 pb-10 pt-5 sm:px-7 sm:pt-7 lg:px-9 lg:pt-8">
           {activePage === 'overview' || !pages[activePage]
             ? <Dashboard onNavigate={closeMobileNav} />
-            : <ModulePlaceholder page={activePage} onBack={navigateToOverview} />}
+            : activePage === 'approvals' && auth.user.role === 'PROPRIETOR'
+              ? <ApprovalsPanel />
+              : activePage === 'approvals'
+                ? <ModulePlaceholder page="people" onBack={navigateToOverview} />
+                : <ModulePlaceholder page={activePage} onBack={navigateToOverview} />}
         </main>
       </div>
     </div>

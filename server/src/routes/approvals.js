@@ -1,0 +1,91 @@
+import { Router } from 'express';
+import { prisma } from '../config/prisma.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
+import { asyncHandler, HttpError } from '../utils/http.js';
+
+const router = Router();
+const PERMISSIONS = ['MANAGE_EMPLOYEES', 'REVIEW_ATTENDANCE', 'REVIEW_LEAVE', 'MANAGE_OFFICE_SETTINGS', 'VIEW_REPORTS'];
+
+router.use(requireAuth, requireRole('PROPRIETOR'));
+
+router.get('/pending-accounts', asyncHandler(async (_req, res) => {
+  const users = await prisma.user.findMany({
+    where: { accountStatus: 'PENDING' },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, email: true, firstName: true, lastName: true, phone: true, jobTitle: true, createdAt: true, accountStatus: true },
+  });
+  res.json({ users });
+}));
+
+router.post('/accounts/:id/decision', asyncHandler(async (req, res) => {
+  const { decision } = req.body ?? {};
+  if (!['approve', 'reject'].includes(decision)) throw new HttpError(400, 'Choose approve or reject.');
+  const result = await prisma.$transaction(async (tx) => {
+    const updated = await tx.user.updateMany({
+      where: { id: req.params.id, accountStatus: 'PENDING', role: 'EMPLOYEE' },
+      data: {
+        accountStatus: decision === 'approve' ? 'ACTIVE' : 'REJECTED',
+        approvedAt: decision === 'approve' ? new Date() : null,
+        approvedById: req.auth.user.id,
+      },
+    });
+    if (!updated.count) throw new HttpError(404, 'That pending account was not found or has already been reviewed.');
+    const account = await tx.user.findUnique({ where: { id: req.params.id }, select: { id: true, email: true, firstName: true, lastName: true, accountStatus: true } });
+    await tx.auditLog.create({
+      data: {
+        actorId: req.auth.user.id,
+        action: decision === 'approve' ? 'ACCOUNT_APPROVED' : 'ACCOUNT_REJECTED',
+        targetType: 'User',
+        targetId: account.id,
+        details: { accountStatus: account.accountStatus },
+      },
+    });
+    return account;
+  });
+  res.json({ user: result });
+}));
+
+router.get('/staff', asyncHandler(async (_req, res) => {
+  const users = await prisma.user.findMany({
+    where: { role: { in: ['EMPLOYEE', 'SENIOR_STAFF'] }, accountStatus: 'ACTIVE' },
+    orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+    select: { id: true, firstName: true, lastName: true, email: true, role: true, permissionGrants: { select: { permission: true } } },
+  });
+  res.json({ users, permissions: PERMISSIONS });
+}));
+
+router.put('/staff/:id/access', asyncHandler(async (req, res) => {
+  const { role, permissions } = req.body ?? {};
+  if (!['EMPLOYEE', 'SENIOR_STAFF'].includes(role)) throw new HttpError(400, 'The role must be Employee or Senior staff.');
+  if (!Array.isArray(permissions) || permissions.some((permission) => !PERMISSIONS.includes(permission)) || new Set(permissions).size !== permissions.length) {
+    throw new HttpError(400, 'Choose valid permissions without duplicates.');
+  }
+  if (role === 'EMPLOYEE' && permissions.length) throw new HttpError(400, 'Employees cannot hold senior staff permissions.');
+
+  const result = await prisma.$transaction(async (tx) => {
+    const target = await tx.user.findUnique({ where: { id: req.params.id }, select: { id: true, role: true, accountStatus: true } });
+    if (!target || target.role === 'PROPRIETOR') throw new HttpError(404, 'That staff account was not found.');
+    if (target.accountStatus !== 'ACTIVE') throw new HttpError(409, 'Only active accounts can be assigned a staff role.');
+    await tx.user.update({ where: { id: target.id }, data: { role } });
+    await tx.permissionGrant.deleteMany({ where: { userId: target.id } });
+    if (permissions.length) {
+      await tx.permissionGrant.createMany({ data: permissions.map((permission) => ({ userId: target.id, permission, grantedById: req.auth.user.id })) });
+    }
+    await tx.auditLog.create({
+      data: {
+        actorId: req.auth.user.id,
+        action: 'STAFF_ACCESS_UPDATED',
+        targetType: 'User',
+        targetId: target.id,
+        details: { previousRole: target.role, role, permissions },
+      },
+    });
+    return tx.user.findUnique({
+      where: { id: target.id },
+      select: { id: true, firstName: true, lastName: true, email: true, role: true, permissionGrants: { select: { permission: true } } },
+    });
+  });
+  res.json({ user: result });
+}));
+
+export default router;
