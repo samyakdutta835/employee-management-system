@@ -24,6 +24,7 @@ import { authApi } from './services/auth.js';
 import AuthScreen from './components/AuthScreen.jsx';
 import ApprovalsPanel from './components/ApprovalsPanel.jsx';
 import AttendancePanel from './components/AttendancePanel.jsx';
+import LeavePanel from './components/LeavePanel.jsx';
 import PeoplePanel from './components/PeoplePanel.jsx';
 import ProfilePanel from './components/ProfilePanel.jsx';
 import { useTheme } from './context/ThemeContext.jsx';
@@ -239,7 +240,7 @@ function PreviewBanner() {
   return (
     <div className="mb-5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-forest-200 bg-forest-50/80 px-3.5 py-2.5 text-[11px] leading-5 text-forest-950 dark:border-white/10 dark:bg-[#0b0d0c] dark:text-forest-200">
       <span className="rounded-md bg-forest-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-forest-900 dark:bg-[#0b0d0c] dark:text-forest-200 dark:ring-1 dark:ring-white/10">Preview</span>
-      <span>Illustrative dashboard content. Live employee, attendance, and leave data will arrive in later phases.</span>
+      <span>Dashboard metrics and charts are illustrative. Live records are available in each workspace section.</span>
     </div>
   );
 }
@@ -385,7 +386,7 @@ function Dashboard({ onNavigate, canManageEmployees }) {
 const moduleInfo = {
   people: { icon: UsersRound, phase: 'Phase 4', title: 'A thoughtful home for your people', description: 'The employee directory will bring profiles, contact details, role access, and team search together in one place.' },
   attendance: { icon: Clock3, phase: 'Phase 5', title: 'A clear view of the workday', description: 'Check-ins, attendance history, office hours, and authorized corrections will live here.' },
-  leave: { icon: CalendarDays, phase: 'Phase 6', title: 'Time off, without the back and forth', description: 'Employees will request leave here, while reviewers can track decisions and upcoming absences.' },
+  leave: { icon: CalendarDays, phase: 'Phase 6', title: 'Time off, without the back and forth', description: 'Employees request leave here, while reviewers track decisions and upcoming absences.' },
   approvals: { icon: FileClock, phase: 'Phases 3–6', title: 'The right requests, in one queue', description: 'Pending registrations and office requests will be routed here according to each person’s permissions.' },
   settings: { icon: Settings2, phase: 'Phase 7', title: 'Make Worklance fit your office', description: 'Office hours, holidays, shared policies, and other agreed operating details will be configured here.' },
 };
@@ -397,7 +398,7 @@ function ModulePlaceholder({ page, onBack }) {
     <div className="mx-auto flex min-h-[calc(100vh-150px)] max-w-3xl items-center justify-center py-10">
       <section className="w-full rounded-[24px] border border-slate-200/80 bg-white px-7 py-10 text-center shadow-[0_4px_20px_rgba(15,23,42,0.035)] dark:border-white/10 dark:bg-[#0b0d0c] sm:px-12 sm:py-14">
         <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-forest-50 text-forest-900 dark:bg-[#0b0d0c] dark:text-forest-300 dark:ring-1 dark:ring-white/10"><Icon size={24} /></span>
-        <p className="mt-6 text-[10px] font-bold uppercase tracking-[0.16em] text-forest-900 dark:text-forest-300">Coming in {info.phase}</p>
+        <p className="mt-6 text-[10px] font-bold uppercase tracking-[0.16em] text-forest-900 dark:text-forest-300">{page === 'leave' ? `${info.phase} · Available now` : `Coming in ${info.phase}`}</p>
         <h2 className="mx-auto mt-2 max-w-lg text-2xl font-semibold tracking-[-0.04em] text-slate-900 dark:text-white">{info.title}</h2>
         <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-slate-500 dark:text-slate-400">{info.description}</p>
         <button type="button" onClick={onBack} className="mt-7 inline-flex h-10 items-center gap-2 rounded-xl bg-forest-900 px-4 text-xs font-semibold text-white transition hover:bg-forest-950 dark:bg-forest-300 dark:text-[#10221f] dark:hover:bg-forest-200"><LayoutDashboard size={15} /> Back to overview</button>
@@ -472,6 +473,8 @@ export default function App() {
               ? <ProfilePanel user={auth.user} onUpdated={updateAuthenticatedUser} />
               : activePage === 'attendance'
                 ? <AttendancePanel user={auth.user} />
+                : activePage === 'leave'
+                  ? <LeavePanel user={auth.user} />
               : activePage === 'people' && canManageEmployees
                 ? <PeoplePanel user={auth.user} onCurrentUserUpdated={updateAuthenticatedUser} />
                 : activePage === 'people'

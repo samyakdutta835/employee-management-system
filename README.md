@@ -26,7 +26,7 @@ We will complete and review one phase at a time. The initial release is for one 
 3. **Authentication and approvals** — implement secure sign-up, login/logout, password hashing, session/token handling, pending-account approval, first-proprietor setup, and server-side role/permission middleware.
 4. **Employee directory and profiles** — let authorized staff review and maintain employee records; let employees view and update allowed personal fields; support search, filters, and account status.
 5. **Attendance** — implement employee check-in/check-out, attendance history, staff corrections with an audit trail, and office-defined work-day rules.
-6. **Leave management** — request leave, review and approve/decline it according to role, track balances/status, and prevent conflicting or invalid requests.
+6. **Leave management** — request leave, review and approve/decline it according to role, track balances/status, and prevent conflicting or invalid requests. Initial annual and sick leave allowances use office defaults; policy configuration is part of Phase 7.
 7. **Office operations** — add the official workflows the office needs, such as working hours, holidays, announcements, and shared policies. Confirm which of these are in scope before building this phase.
 8. **Dashboards, reporting, and notifications** — provide role-appropriate summaries, operational reports/exports, and in-app updates for approvals and requests.
 9. **Payroll and payslips** — only after compensation rules, currency, pay periods, and applicable local requirements are defined; restrict access to authorized roles.
@@ -34,7 +34,7 @@ We will complete and review one phase at a time. The initial release is for one 
 
 ### Current position
 
-**Phases 1–3 are complete, Phase 4 is implemented, and Phase 5 is in progress.** The single-office Prisma schema, migrations, and idempotent office seed are in place. The development app connects to the `worklance_dev` database in Neon; its migrations have been applied and the main office seeded. The pre-existing `neondb` database had a different schema and migration history, so it was left untouched. Phase 3 provides first-proprietor setup, employee registration and approval, login/logout, server-side sessions, and role/permission checks. Phase 4 adds a permission-checked employee directory, profile editing, employee self-service for name and phone, directory search and filters, and proprietor-only account suspension/reactivation. Phase 5 adds office-local attendance records, employee check-in/out and history, and permission-checked team review with audited corrections. The attendance migration adds office schedule defaults of Monday–Friday, 09:00–17:00 in the office timezone; office settings can be made configurable in Phase 7. The schema, production build, and Employee-account API checks pass; manager-authorized directory changes and proprietor status actions still need verification with an authorized manager account. Create the first proprietor through the setup screen before using the workspace. Dashboard names and figures remain illustrative preview content until later phases connect live data.
+**Phases 1–5 are complete. Phase 6 is being implemented.** The single-office Prisma schema, migrations, and idempotent office seed are in place. The development app connects to the `worklance_dev` database in Neon; the Phase 1–5 migrations have been applied and the main office seeded. The pre-existing `neondb` database had a different schema and migration history, so it was left untouched. Phase 3 provides first-proprietor setup, employee registration and approval, login/logout, server-side sessions, and role/permission checks. Phase 4 adds a permission-checked employee directory, profile editing, employee self-service for name and phone, directory search and filters, and proprietor-only account suspension/reactivation. Phase 5 adds office-local attendance records, employee check-in/out and history, and permission-checked team review with audited corrections. Phase 6 adds leave requests, employee cancellation of pending requests, office-scoped reviewer decisions, yearly balance tracking, conflict checks, and audit entries. Its initial office defaults are 20 annual and 10 sick working days per calendar year; Phase 7 can make office policies configurable. Create the first proprietor through the setup screen before using the workspace. Dashboard names and figures remain illustrative preview content.
 
 For local development, start the server and client in separate terminals. Vite forwards `/api` requests to `http://localhost:5000` by default:
 
@@ -108,3 +108,11 @@ This ZIP is a starter scaffold, not a completed or production-ready system. We w
 - All signed-in users can record and view their own attendance. The proprietor and senior staff with `REVIEW_ATTENDANCE` can review team records and correct check-in/out timestamps.
 - Every staff correction requires a reason and creates an `ATTENDANCE_CORRECTED` audit entry with the previous and updated timestamps.
 - Apply the new migration in an existing environment with `cd server && npm run prisma:deploy`.
+
+## Phase 6 notes
+
+- Employees can request annual, sick, unpaid, and other leave, review their request history, and cancel requests while they are pending.
+- Leave is counted using the office's configured working days. Date ranges that overlap another pending or approved request are rejected.
+- Annual and sick balances are tracked by calendar year. Pending requests reserve days; approvals count as used days. The initial office defaults are 20 annual and 10 sick working days per year. Unpaid and other leave do not draw from these balances.
+- The proprietor and senior staff granted `REVIEW_LEAVE` can review requests for their office. Declines require a note. Request submission, cancellation, and decisions are audited.
+- Apply the Phase 6 migration in an existing environment with `cd server && npm run prisma:deploy`.

@@ -52,6 +52,8 @@ model Office {
   workingDays  Int[]    @default([1, 2, 3, 4, 5])
   workDayStart String   @default("09:00") @db.VarChar(5)
   workDayEnd   String   @default("17:00") @db.VarChar(5)
+  annualLeaveDays Int   @default(20)
+  sickLeaveDays   Int   @default(10)
   createdAt    DateTime @default(now()) @db.Timestamptz(6)
   updatedAt    DateTime @updatedAt @db.Timestamptz(6)
 
