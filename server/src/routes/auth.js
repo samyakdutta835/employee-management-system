@@ -5,6 +5,7 @@ import { rateLimit } from '../middleware/rateLimit.js';
 import { asyncHandler, HttpError, publicUser, requireFields } from '../utils/http.js';
 import { hashPassword, validatePassword, verifyPassword } from '../utils/passwords.js';
 import { clearSessionCookie, createSession, hashSessionToken, SESSION_COOKIE, setSessionCookie } from '../utils/sessions.js';
+import { notifyUsers } from '../services/notifications.js';
 
 const router = Router();
 const authLimiter = rateLimit({ max: 10, message: 'Too many sign-in attempts. Wait a little and try again.' });
@@ -96,19 +97,31 @@ router.post('/signup', signupLimiter, asyncHandler(async (req, res) => {
   const office = await prisma.office.findUnique({ where: { slug: 'main-office' } });
   if (!office) throw new HttpError(503, 'The office has not been initialized. Run the database seed command first.');
   try {
-    const user = await prisma.user.create({
-      data: {
-        officeId: office.id,
-        email,
-        passwordHash: await hashPassword(req.body.password),
-        firstName,
-        lastName,
-        phone,
-        jobTitle,
-        role: 'EMPLOYEE',
-        accountStatus: 'PENDING',
-      },
-      select: { id: true, email: true, firstName: true, lastName: true, accountStatus: true },
+    const user = await prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          officeId: office.id,
+          email,
+          passwordHash: await hashPassword(req.body.password),
+          firstName,
+          lastName,
+          phone,
+          jobTitle,
+          role: 'EMPLOYEE',
+          accountStatus: 'PENDING',
+        },
+        select: { id: true, email: true, firstName: true, lastName: true, accountStatus: true },
+      });
+      const proprietors = await tx.user.findMany({ where: { officeId: office.id, role: 'PROPRIETOR', accountStatus: 'ACTIVE' }, select: { id: true } });
+      await notifyUsers(tx, proprietors.map((person) => person.id), {
+        type: 'ACCOUNT_REQUESTED',
+        title: 'New employee request',
+        message: `${firstName} ${lastName} is waiting for account approval.`,
+        href: '#approvals',
+        entityType: 'User',
+        entityId: created.id,
+      });
+      return created;
     });
     res.status(201).json({ user, message: 'Your account request is waiting for proprietor approval.' });
   } catch (error) {

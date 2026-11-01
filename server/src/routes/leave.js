@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { prisma } from '../config/prisma.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../utils/http.js';
+import { notifyUsers, officeReviewers } from '../services/notifications.js';
 
 const router = Router();
 const LEAVE_TYPES = ['ANNUAL', 'SICK', 'UNPAID', 'OTHER'];
@@ -224,6 +225,15 @@ router.post('/requests', asyncHandler(async (req, res) => {
         details: { type: created.type, startDate: dateKey(created.startDate), endDate: dateKey(created.endDate), days },
       },
     });
+    const reviewers = await officeReviewers(tx, req.auth.user.officeId, 'REVIEW_LEAVE', req.auth.user.id);
+    await notifyUsers(tx, reviewers, {
+      type: 'LEAVE_REQUESTED',
+      title: 'Leave request to review',
+      message: `A ${created.type.toLowerCase()} leave request is waiting for review.`,
+      href: '#leave',
+      entityType: 'LeaveRequest',
+      entityId: created.id,
+    });
     return created;
   });
   res.status(201).json({ request: toRequest(result) });
@@ -240,6 +250,15 @@ router.patch('/requests/:id/cancel', asyncHandler(async (req, res) => {
     const cancelled = await tx.leaveRequest.findUnique({ where: { id: req.params.id }, select: REQUEST_SELECT });
     await tx.auditLog.create({
       data: { actorId: req.auth.user.id, action: 'LEAVE_REQUEST_CANCELLED', targetType: 'LeaveRequest', targetId: cancelled.id, details: { type: cancelled.type } },
+    });
+    const reviewers = await officeReviewers(tx, req.auth.user.officeId, 'REVIEW_LEAVE', req.auth.user.id);
+    await notifyUsers(tx, reviewers, {
+      type: 'LEAVE_CANCELLED',
+      title: 'Leave request cancelled',
+      message: 'A pending leave request was cancelled.',
+      href: '#leave',
+      entityType: 'LeaveRequest',
+      entityId: cancelled.id,
     });
     return cancelled;
   });
@@ -297,6 +316,14 @@ router.patch('/team/:id/decision', requirePermission('REVIEW_LEAVE'), asyncHandl
         targetId: current.id,
         details: { type: current.type, startDate: dateKey(current.startDate), endDate: dateKey(current.endDate), days: current.days },
       },
+    });
+    await notifyUsers(tx, [current.userId], {
+      type: decision === 'approve' ? 'LEAVE_APPROVED' : 'LEAVE_DECLINED',
+      title: decision === 'approve' ? 'Leave request approved' : 'Leave request declined',
+      message: decision === 'approve' ? 'Your leave request was approved.' : `Your leave request was declined${notes ? `: ${notes}` : '.'}`,
+      href: '#leave',
+      entityType: 'LeaveRequest',
+      entityId: current.id,
     });
     return reviewed;
   });

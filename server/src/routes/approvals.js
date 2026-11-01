@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { prisma } from '../config/prisma.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../utils/http.js';
+import { notifyUsers } from '../services/notifications.js';
 
 const router = Router();
 const PERMISSIONS = ['MANAGE_EMPLOYEES', 'REVIEW_ATTENDANCE', 'REVIEW_LEAVE', 'MANAGE_OFFICE_SETTINGS', 'VIEW_REPORTS'];
@@ -40,6 +41,16 @@ router.post('/accounts/:id/decision', asyncHandler(async (req, res) => {
         details: { accountStatus: account.accountStatus },
       },
     });
+    if (decision === 'approve') {
+      await notifyUsers(tx, [account.id], {
+        type: 'ACCOUNT_APPROVED',
+        title: 'Account approved',
+        message: 'Your account is approved. You can now sign in.',
+        href: '#overview',
+        entityType: 'User',
+        entityId: account.id,
+      });
+    }
     return account;
   });
   res.json({ user: result });

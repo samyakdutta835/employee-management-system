@@ -44,18 +44,28 @@ enum LeaveRequestStatus {
   CANCELLED
 }
 
+enum NotificationType {
+  ACCOUNT_REQUESTED
+  ACCOUNT_APPROVED
+  ACCOUNT_REJECTED
+  LEAVE_REQUESTED
+  LEAVE_CANCELLED
+  LEAVE_APPROVED
+  LEAVE_DECLINED
+}
+
 model Office {
-  id           String   @id @default(uuid()) @db.Uuid
-  slug         String   @unique @db.VarChar(64)
-  name         String   @db.VarChar(120)
-  timeZone     String   @default("Asia/Kolkata") @db.VarChar(64)
-  workingDays  Int[]    @default([1, 2, 3, 4, 5])
-  workDayStart String   @default("09:00") @db.VarChar(5)
-  workDayEnd   String   @default("17:00") @db.VarChar(5)
-  annualLeaveDays Int   @default(20)
-  sickLeaveDays   Int   @default(10)
-  createdAt    DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt    DateTime @updatedAt @db.Timestamptz(6)
+  id              String   @id @default(uuid()) @db.Uuid
+  slug            String   @unique @db.VarChar(64)
+  name            String   @db.VarChar(120)
+  timeZone        String   @default("Asia/Kolkata") @db.VarChar(64)
+  workingDays     Int[]    @default([1, 2, 3, 4, 5])
+  workDayStart    String   @default("09:00") @db.VarChar(5)
+  workDayEnd      String   @default("17:00") @db.VarChar(5)
+  annualLeaveDays Int      @default(20)
+  sickLeaveDays   Int      @default(10)
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
 
   employees     User[]
   holidays      OfficeHoliday[]
@@ -82,19 +92,20 @@ model User {
   createdAt     DateTime      @default(now()) @db.Timestamptz(6)
   updatedAt     DateTime      @updatedAt @db.Timestamptz(6)
 
-  office                Office            @relation(fields: [officeId], references: [id], onDelete: Restrict)
-  approvedBy            User?             @relation("AccountApprovals", fields: [approvedById], references: [id], onDelete: SetNull)
-  approvedAccounts      User[]            @relation("AccountApprovals")
+  office                Office               @relation(fields: [officeId], references: [id], onDelete: Restrict)
+  approvedBy            User?                @relation("AccountApprovals", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAccounts      User[]               @relation("AccountApprovals")
   attendanceRecords     Attendance[]
-  leaveRequests         LeaveRequest[]    @relation("LeaveRequester")
-  reviewedLeaveRequests LeaveRequest[]    @relation("LeaveReviewer")
-  holidaysCreated       OfficeHoliday[]   @relation("HolidayCreator")
+  leaveRequests         LeaveRequest[]       @relation("LeaveRequester")
+  reviewedLeaveRequests LeaveRequest[]       @relation("LeaveReviewer")
+  holidaysCreated       OfficeHoliday[]      @relation("HolidayCreator")
   announcementsCreated  OfficeAnnouncement[] @relation("AnnouncementCreator")
-  policiesCreated       OfficePolicy[]    @relation("PolicyCreator")
-  auditEvents           AuditLog[]        @relation("AuditActor")
-  permissionGrants      PermissionGrant[] @relation("PermissionSubject")
-  permissionsGranted    PermissionGrant[] @relation("PermissionGrantor")
+  policiesCreated       OfficePolicy[]       @relation("PolicyCreator")
+  auditEvents           AuditLog[]           @relation("AuditActor")
+  permissionGrants      PermissionGrant[]    @relation("PermissionSubject")
+  permissionsGranted    PermissionGrant[]    @relation("PermissionGrantor")
   sessions              Session[]
+  notifications         Notification[]
 
   @@index([officeId, accountStatus])
   @@index([officeId, role])
@@ -234,4 +245,21 @@ model OfficePolicy {
 
   @@index([officeId, publishedAt])
   @@index([officeId, category])
+}
+
+model Notification {
+  id         String           @id @default(uuid()) @db.Uuid
+  userId     String           @db.Uuid
+  type       NotificationType
+  title      String           @db.VarChar(140)
+  message    String           @db.VarChar(500)
+  href       String?          @db.VarChar(160)
+  entityType String?          @db.VarChar(64)
+  entityId   String?          @db.VarChar(128)
+  readAt     DateTime?        @db.Timestamptz(6)
+  createdAt  DateTime         @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
 }
