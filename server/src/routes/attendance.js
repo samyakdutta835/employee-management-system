@@ -127,16 +127,17 @@ router.get('/me', asyncHandler(async (req, res) => {
   const pageSize = parsePositiveInt(req.query.pageSize, 15, 100);
   const where = { userId: req.auth.user.id, workDate: { gte: from, lte: to } };
 
-  const [todayRecord, openRecord, total, records] = await Promise.all([
+  const [todayRecord, openRecord, total, records, holiday] = await Promise.all([
     prisma.attendance.findFirst({ where: { userId: req.auth.user.id, workDate: today.workDate }, select: ATTENDANCE_SELECT }),
     prisma.attendance.findFirst({ where: { userId: req.auth.user.id, checkOutAt: null }, orderBy: [{ workDate: 'desc' }, { checkInAt: 'desc' }], select: ATTENDANCE_SELECT }),
     prisma.attendance.count({ where }),
     prisma.attendance.findMany({ where, orderBy: [{ workDate: 'desc' }, { checkInAt: 'desc' }], skip: (page - 1) * pageSize, take: pageSize, select: ATTENDANCE_SELECT }),
+    prisma.officeHoliday.findUnique({ where: { officeId_date: { officeId: req.auth.user.officeId, date: today.workDate } }, select: { name: true } }),
   ]);
 
   res.setHeader('Cache-Control', 'no-store');
   res.json({
-    today: { workDate: today.key, isWorkingDay: office.workingDays.includes(today.weekday), attendance: attendanceView(todayRecord) },
+    today: { workDate: today.key, isWorkingDay: office.workingDays.includes(today.weekday) && !holiday, isHoliday: Boolean(holiday), holidayName: holiday?.name ?? null, attendance: attendanceView(todayRecord) },
     openAttendance: attendanceView(openRecord),
     workRules: workRules(office),
     history: records.map((record) => attendanceView(record)),
@@ -152,6 +153,8 @@ router.post('/check-in', asyncHandler(async (req, res) => {
   const openRecord = await prisma.attendance.findFirst({ where: { userId: req.auth.user.id, checkOutAt: null }, select: { id: true } });
   if (openRecord) throw new HttpError(409, 'Check out of your current attendance record before starting another.', 'OPEN_ATTENDANCE_EXISTS');
   if (!office.workingDays.includes(today.weekday)) throw new HttpError(409, 'Today is not a scheduled office work day.', 'NON_WORKING_DAY');
+  const holiday = await prisma.officeHoliday.findUnique({ where: { officeId_date: { officeId: req.auth.user.officeId, date: today.workDate } }, select: { name: true } });
+  if (holiday) throw new HttpError(409, `The office is closed for ${holiday.name}.`, 'OFFICE_HOLIDAY');
 
   try {
     const record = await prisma.attendance.create({

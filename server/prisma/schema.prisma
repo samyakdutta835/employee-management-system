@@ -57,7 +57,10 @@ model Office {
   createdAt    DateTime @default(now()) @db.Timestamptz(6)
   updatedAt    DateTime @updatedAt @db.Timestamptz(6)
 
-  employees User[]
+  employees     User[]
+  holidays      OfficeHoliday[]
+  announcements OfficeAnnouncement[]
+  policies      OfficePolicy[]
 }
 
 model User {
@@ -85,6 +88,9 @@ model User {
   attendanceRecords     Attendance[]
   leaveRequests         LeaveRequest[]    @relation("LeaveRequester")
   reviewedLeaveRequests LeaveRequest[]    @relation("LeaveReviewer")
+  holidaysCreated       OfficeHoliday[]   @relation("HolidayCreator")
+  announcementsCreated  OfficeAnnouncement[] @relation("AnnouncementCreator")
+  policiesCreated       OfficePolicy[]    @relation("PolicyCreator")
   auditEvents           AuditLog[]        @relation("AuditActor")
   permissionGrants      PermissionGrant[] @relation("PermissionSubject")
   permissionsGranted    PermissionGrant[] @relation("PermissionGrantor")
@@ -148,6 +154,8 @@ model LeaveRequest {
   reviewedById String?            @db.Uuid
   reviewedAt   DateTime?          @db.Timestamptz(6)
   reviewNotes  String?            @db.VarChar(1000)
+  days         Int                @default(1)
+  daysByYear   Json               @default("{}")
   createdAt    DateTime           @default(now()) @db.Timestamptz(6)
   updatedAt    DateTime           @updatedAt @db.Timestamptz(6)
 
@@ -173,4 +181,57 @@ model AuditLog {
   @@index([actorId, createdAt])
   @@index([targetType, targetId])
   @@index([createdAt])
+}
+
+model OfficeHoliday {
+  id          String   @id @default(uuid()) @db.Uuid
+  officeId    String   @db.Uuid
+  date        DateTime @db.Date
+  name        String   @db.VarChar(120)
+  description String?  @db.VarChar(500)
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  office    Office @relation(fields: [officeId], references: [id], onDelete: Cascade)
+  createdBy User?  @relation("HolidayCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([officeId, date])
+  @@index([officeId, date])
+}
+
+model OfficeAnnouncement {
+  id          String    @id @default(uuid()) @db.Uuid
+  officeId    String    @db.Uuid
+  title       String    @db.VarChar(140)
+  body        String    @db.Text
+  publishedAt DateTime? @db.Timestamptz(6)
+  expiresOn   DateTime? @db.Date
+  createdById String?   @db.Uuid
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(6)
+
+  office    Office @relation(fields: [officeId], references: [id], onDelete: Cascade)
+  createdBy User?  @relation("AnnouncementCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([officeId, publishedAt])
+  @@index([officeId, expiresOn])
+}
+
+model OfficePolicy {
+  id          String    @id @default(uuid()) @db.Uuid
+  officeId    String    @db.Uuid
+  title       String    @db.VarChar(140)
+  category    String    @default("GENERAL") @db.VarChar(32)
+  body        String    @db.Text
+  publishedAt DateTime? @db.Timestamptz(6)
+  createdById String?   @db.Uuid
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(6)
+
+  office    Office @relation(fields: [officeId], references: [id], onDelete: Cascade)
+  createdBy User?  @relation("PolicyCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([officeId, publishedAt])
+  @@index([officeId, category])
 }

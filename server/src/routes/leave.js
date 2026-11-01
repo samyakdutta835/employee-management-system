@@ -17,6 +17,8 @@ const REQUEST_SELECT = {
   reviewedById: true,
   reviewedAt: true,
   reviewNotes: true,
+  days: true,
+  daysByYear: true,
   createdAt: true,
   updatedAt: true,
 };
@@ -62,24 +64,24 @@ function officeToday(office) {
   return `${fields.year}-${fields.month}-${fields.day}`;
 }
 
-function countWorkingDays(from, to, workingDays) {
-  const selected = new Set(workingDays);
+function countWorkingDays(from, to, office) {
+  const selected = new Set(office.workingDays);
   let count = 0;
   for (let day = new Date(from); day <= to; day.setUTCDate(day.getUTCDate() + 1)) {
     const weekday = day.getUTCDay() || 7;
-    if (selected.has(weekday)) count += 1;
+    if (selected.has(weekday) && !office.holidays?.has(dateKey(day))) count += 1;
   }
   return count;
 }
 
-function daysByYear(from, to, workingDays) {
+function daysByYear(from, to, office) {
   const totals = new Map();
   for (let year = from.getUTCFullYear(); year <= to.getUTCFullYear(); year += 1) {
     const yearStart = new Date(Date.UTC(year, 0, 1));
     const yearEnd = new Date(Date.UTC(year, 11, 31));
     const rangeStart = from > yearStart ? from : yearStart;
     const rangeEnd = to < yearEnd ? to : yearEnd;
-    totals.set(year, countWorkingDays(rangeStart, rangeEnd, workingDays));
+    totals.set(year, countWorkingDays(rangeStart, rangeEnd, office));
   }
   return totals;
 }
@@ -90,13 +92,13 @@ function allowanceFor(type, office) {
   return null;
 }
 
-function toRequest(record, office) {
-  const { requester, ...request } = record;
+function toRequest(record) {
+  const { requester, daysByYear: _daysByYear, ...request } = record;
   return {
     ...request,
     startDate: dateKey(request.startDate),
     endDate: dateKey(request.endDate),
-    days: countWorkingDays(request.startDate, request.endDate, office.workingDays),
+    days: request.days,
     ...(requester ? { employee: requester } : {}),
   };
 }
@@ -110,7 +112,7 @@ async function activeRequests(tx, userId, from, to, omitId) {
       endDate: { gte: from },
       ...(omitId ? { id: { not: omitId } } : {}),
     },
-    select: { id: true, type: true, status: true, startDate: true, endDate: true },
+    select: { id: true, type: true, status: true, startDate: true, endDate: true, daysByYear: true },
   });
 }
 
@@ -118,17 +120,16 @@ async function assertBalanceAvailable(tx, userId, candidate, office, omitId) {
   const quota = allowanceFor(candidate.type, office);
   if (quota === null) return;
 
-  for (const [year, candidateDays] of daysByYear(candidate.startDate, candidate.endDate, office.workingDays)) {
+  const candidateDaysByYear = candidate.daysByYear ?? Object.fromEntries(daysByYear(candidate.startDate, candidate.endDate, office));
+  for (const [yearText, candidateDays] of Object.entries(candidateDaysByYear)) {
+    if (!Number(candidateDays)) continue;
+    const year = Number(yearText);
     const yearStart = new Date(Date.UTC(year, 0, 1));
     const yearEnd = new Date(Date.UTC(year, 11, 31));
     const existing = await activeRequests(tx, userId, yearStart, yearEnd, omitId);
     const reservedDays = existing
       .filter((request) => request.type === candidate.type)
-      .reduce((total, request) => total + countWorkingDays(
-        request.startDate > yearStart ? request.startDate : yearStart,
-        request.endDate < yearEnd ? request.endDate : yearEnd,
-        office.workingDays,
-      ), 0);
+      .reduce((total, request) => total + Number(request.daysByYear?.[yearText] ?? 0), 0);
     if (reservedDays + candidateDays > quota) {
       const label = candidate.type === 'ANNUAL' ? 'annual' : 'sick';
       throw new HttpError(409, `This request exceeds the ${year} ${label} leave balance (${quota} working days).`, 'LEAVE_BALANCE_EXCEEDED');
@@ -146,18 +147,14 @@ async function balanceForYear(userId, year, office) {
       startDate: { lte: to },
       endDate: { gte: from },
     },
-    select: { type: true, status: true, startDate: true, endDate: true },
+    select: { type: true, status: true, daysByYear: true },
   });
 
   return ['ANNUAL', 'SICK'].map((type) => {
     const matching = requests.filter((request) => request.type === type);
     const days = (status) => matching
       .filter((request) => request.status === status)
-      .reduce((total, request) => total + countWorkingDays(
-        request.startDate > from ? request.startDate : from,
-        request.endDate < to ? request.endDate : to,
-        office.workingDays,
-      ), 0);
+      .reduce((total, request) => total + Number(request.daysByYear?.[String(year)] ?? 0), 0);
     const allowance = allowanceFor(type, office);
     const used = days('APPROVED');
     const pending = days('PENDING');
@@ -165,16 +162,22 @@ async function balanceForYear(userId, year, office) {
   });
 }
 
-function validateRequest(body, office) {
+async function validateRequest(body, office, officeId) {
   if (!LEAVE_TYPES.includes(body?.type)) throw new HttpError(400, 'Choose a valid leave type.');
   const startDate = parseDate(body.startDate, 'Start date');
   const endDate = parseDate(body.endDate, 'End date');
   if (endDate < startDate) throw new HttpError(400, 'The end date must be on or after the start date.');
   if ((endDate.getTime() - startDate.getTime()) / 86_400_000 > 366) throw new HttpError(400, 'A leave request cannot span more than one year.');
-  const days = countWorkingDays(startDate, endDate, office.workingDays);
+  const holidayRows = await prisma.officeHoliday.findMany({
+    where: { officeId, date: { gte: startDate, lte: endDate } },
+    select: { date: true },
+  });
+  office.holidays = new Set(holidayRows.map((holiday) => dateKey(holiday.date)));
+  const perYear = daysByYear(startDate, endDate, office);
+  const days = [...perYear.values()].reduce((total, value) => total + value, 0);
   if (!days) throw new HttpError(400, 'Choose at least one scheduled office work day.');
   if (body.reason !== undefined && (typeof body.reason !== 'string' || body.reason.length > 2000)) throw new HttpError(400, 'The reason must be 2,000 characters or fewer.');
-  return { type: body.type, startDate, endDate, reason: body.reason?.trim() || null, days };
+  return { type: body.type, startDate, endDate, reason: body.reason?.trim() || null, days, daysByYear: Object.fromEntries(perYear) };
 }
 
 router.get('/me', asyncHandler(async (req, res) => {
@@ -187,7 +190,7 @@ router.get('/me', asyncHandler(async (req, res) => {
   ]);
   res.setHeader('Cache-Control', 'no-store');
   res.json({
-    requests: records.map((record) => toRequest(record, req.leaveOffice)),
+    requests: records.map((record) => toRequest(record)),
     balances,
     policy: { workingDays: req.leaveOffice.workingDays, timeZone: req.leaveOffice.timeZone, today: officeToday(req.leaveOffice) },
     year,
@@ -196,8 +199,8 @@ router.get('/me', asyncHandler(async (req, res) => {
 }));
 
 router.post('/requests', asyncHandler(async (req, res) => {
-  const request = validateRequest(req.body, req.leaveOffice);
-  const { days, ...requestData } = request;
+  const request = await validateRequest(req.body, req.leaveOffice, req.auth.user.officeId);
+  const { days, daysByYear: requestDaysByYear, ...requestData } = request;
   const result = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${req.auth.user.id}::uuid FOR UPDATE`;
     const conflict = await tx.leaveRequest.findFirst({
@@ -211,7 +214,7 @@ router.post('/requests', asyncHandler(async (req, res) => {
     });
     if (conflict) throw new HttpError(409, 'This date range overlaps another pending or approved leave request.', 'LEAVE_DATE_CONFLICT');
     await assertBalanceAvailable(tx, req.auth.user.id, request, req.leaveOffice);
-    const created = await tx.leaveRequest.create({ data: { userId: req.auth.user.id, ...requestData }, select: REQUEST_SELECT });
+    const created = await tx.leaveRequest.create({ data: { userId: req.auth.user.id, ...requestData, days, daysByYear: requestDaysByYear }, select: REQUEST_SELECT });
     await tx.auditLog.create({
       data: {
         actorId: req.auth.user.id,
@@ -223,7 +226,7 @@ router.post('/requests', asyncHandler(async (req, res) => {
     });
     return created;
   });
-  res.status(201).json({ request: toRequest(result, req.leaveOffice) });
+  res.status(201).json({ request: toRequest(result) });
 }));
 
 router.patch('/requests/:id/cancel', asyncHandler(async (req, res) => {
@@ -240,7 +243,7 @@ router.patch('/requests/:id/cancel', asyncHandler(async (req, res) => {
     });
     return cancelled;
   });
-  res.json({ request: toRequest(result, req.leaveOffice) });
+  res.json({ request: toRequest(result) });
 }));
 
 router.get('/team', requirePermission('REVIEW_LEAVE'), asyncHandler(async (req, res) => {
@@ -256,7 +259,7 @@ router.get('/team', requirePermission('REVIEW_LEAVE'), asyncHandler(async (req, 
     take: 100,
   });
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ requests: records.map((record) => toRequest(record, req.leaveOffice)), pageSize: 100 });
+  res.json({ requests: records.map((record) => toRequest(record)), pageSize: 100 });
 }));
 
 router.patch('/team/:id/decision', requirePermission('REVIEW_LEAVE'), asyncHandler(async (req, res) => {
@@ -292,12 +295,12 @@ router.patch('/team/:id/decision', requirePermission('REVIEW_LEAVE'), asyncHandl
         action: decision === 'approve' ? 'LEAVE_REQUEST_APPROVED' : 'LEAVE_REQUEST_DECLINED',
         targetType: 'LeaveRequest',
         targetId: current.id,
-        details: { type: current.type, startDate: dateKey(current.startDate), endDate: dateKey(current.endDate), days: countWorkingDays(current.startDate, current.endDate, req.leaveOffice.workingDays) },
+        details: { type: current.type, startDate: dateKey(current.startDate), endDate: dateKey(current.endDate), days: current.days },
       },
     });
     return reviewed;
   });
-  res.json({ request: toRequest(result, req.leaveOffice) });
+  res.json({ request: toRequest(result) });
 }));
 
 export default router;
