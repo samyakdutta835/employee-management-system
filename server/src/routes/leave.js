@@ -91,13 +91,13 @@ function allowanceFor(type, office) {
 }
 
 function toRequest(record, office) {
-  const { user, ...request } = record;
+  const { requester, ...request } = record;
   return {
     ...request,
     startDate: dateKey(request.startDate),
     endDate: dateKey(request.endDate),
     days: countWorkingDays(request.startDate, request.endDate, office.workingDays),
-    ...(user ? { employee: user } : {}),
+    ...(requester ? { employee: requester } : {}),
   };
 }
 
@@ -197,6 +197,7 @@ router.get('/me', asyncHandler(async (req, res) => {
 
 router.post('/requests', asyncHandler(async (req, res) => {
   const request = validateRequest(req.body, req.leaveOffice);
+  const { days, ...requestData } = request;
   const result = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${req.auth.user.id}::uuid FOR UPDATE`;
     const conflict = await tx.leaveRequest.findFirst({
@@ -210,14 +211,14 @@ router.post('/requests', asyncHandler(async (req, res) => {
     });
     if (conflict) throw new HttpError(409, 'This date range overlaps another pending or approved leave request.', 'LEAVE_DATE_CONFLICT');
     await assertBalanceAvailable(tx, req.auth.user.id, request, req.leaveOffice);
-    const created = await tx.leaveRequest.create({ data: { userId: req.auth.user.id, ...request }, select: REQUEST_SELECT });
+    const created = await tx.leaveRequest.create({ data: { userId: req.auth.user.id, ...requestData }, select: REQUEST_SELECT });
     await tx.auditLog.create({
       data: {
         actorId: req.auth.user.id,
         action: 'LEAVE_REQUEST_CREATED',
         targetType: 'LeaveRequest',
         targetId: created.id,
-        details: { type: created.type, startDate: dateKey(created.startDate), endDate: dateKey(created.endDate), days: request.days },
+        details: { type: created.type, startDate: dateKey(created.startDate), endDate: dateKey(created.endDate), days },
       },
     });
     return created;
@@ -248,9 +249,9 @@ router.get('/team', requirePermission('REVIEW_LEAVE'), asyncHandler(async (req, 
   const records = await prisma.leaveRequest.findMany({
     where: {
       ...(status === 'ALL' ? {} : { status }),
-      user: { officeId: req.auth.user.officeId },
+      requester: { officeId: req.auth.user.officeId },
     },
-    include: { user: { select: { id: true, firstName: true, lastName: true, email: true, jobTitle: true, employeeCode: true } } },
+    include: { requester: { select: { id: true, firstName: true, lastName: true, email: true, jobTitle: true, employeeCode: true } } },
     orderBy: [{ status: 'asc' }, { startDate: 'asc' }, { createdAt: 'asc' }],
     take: 100,
   });
@@ -267,7 +268,7 @@ router.patch('/team/:id/decision', requirePermission('REVIEW_LEAVE'), asyncHandl
 
   const result = await prisma.$transaction(async (tx) => {
     const existing = await tx.leaveRequest.findFirst({
-      where: { id: req.params.id, user: { officeId: req.auth.user.officeId } },
+      where: { id: req.params.id, requester: { officeId: req.auth.user.officeId } },
       select: { id: true, userId: true },
     });
     if (!existing) throw new HttpError(404, 'That leave request was not found in your office.');
