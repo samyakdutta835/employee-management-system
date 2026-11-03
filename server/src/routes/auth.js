@@ -36,6 +36,8 @@ router.post('/setup-proprietor', setupLimiter, asyncHandler(async (req, res) => 
   if (expectedBytes.length < 32 || expectedBytes.length !== suppliedBytes.length || !timingSafeEqual(expectedBytes, suppliedBytes)) {
     throw new HttpError(403, 'The setup key is invalid.', 'INVALID_SETUP_KEY');
   }
+  const existingProprietor = await prisma.user.findFirst({ where: { role: 'PROPRIETOR' }, select: { id: true } });
+  if (existingProprietor) throw new HttpError(409, 'The proprietor account is already set up.', 'SETUP_ALREADY_USED');
   const passwordIssue = validatePassword(req.body.password);
   if (passwordIssue) throw new HttpError(400, passwordIssue, 'INVALID_PASSWORD');
 
@@ -67,7 +69,10 @@ router.post('/setup-proprietor', setupLimiter, asyncHandler(async (req, res) => 
   } catch (error) {
     if (error.code === 'P2002') {
       const target = error.meta?.target;
-      if (Array.isArray(target) && target.includes('role')) throw new HttpError(409, 'The proprietor account is already set up.', 'SETUP_ALREADY_USED');
+      const targetText = Array.isArray(target) ? target.join(' ') : String(target ?? '');
+      const ownerExists = /role|proprietor/i.test(targetText)
+        || await prisma.user.findFirst({ where: { role: 'PROPRIETOR' }, select: { id: true } });
+      if (ownerExists) throw new HttpError(409, 'The proprietor account is already set up.', 'SETUP_ALREADY_USED');
       throw new HttpError(409, 'That email address is already registered.', 'EMAIL_IN_USE');
     }
     if (error.code === 'P2003' || error.code === 'P2010') throw new HttpError(409, 'The proprietor account is already set up.', 'SETUP_ALREADY_USED');
