@@ -11,7 +11,7 @@ const router = Router();
 const authLimiter = rateLimit({ max: 10, message: 'Too many sign-in attempts. Wait a little and try again.' });
 const signupLimiter = rateLimit({ max: 8, message: 'Too many sign-up attempts. Please try again later.' });
 const setupLimiter = rateLimit({ max: 5, message: 'Too many setup attempts. Please try again later.' });
-const USER_INCLUDE = { office: true, permissionGrants: { select: { permission: true } } };
+const USER_INCLUDE = { office: true, branch: true, permissionGrants: { select: { permission: true } } };
 const DUMMY_PASSWORD_HASH = hashPassword('worklance-invalid-login-dummy-value');
 
 router.use((_req, res, next) => {
@@ -50,12 +50,15 @@ router.post('/setup-proprietor', setupLimiter, asyncHandler(async (req, res) => 
 
   const office = await prisma.office.findUnique({ where: { slug: 'main-office' } });
   if (!office) throw new HttpError(503, 'The office has not been initialized. Run the database seed command first.');
+  const branch = await prisma.branch.findFirst({ where: { officeId: office.id, isDefault: true, isActive: true } });
+  if (!branch) throw new HttpError(503, 'The office has no active default branch. Run the database seed command first.');
   const passwordHash = await hashPassword(req.body.password);
   let user;
   try {
     user = await prisma.user.create({
       data: {
         officeId: office.id,
+        branchId: branch.id,
         email,
         passwordHash,
         firstName,
@@ -101,11 +104,14 @@ router.post('/signup', signupLimiter, asyncHandler(async (req, res) => {
 
   const office = await prisma.office.findUnique({ where: { slug: 'main-office' } });
   if (!office) throw new HttpError(503, 'The office has not been initialized. Run the database seed command first.');
+  const branch = await prisma.branch.findFirst({ where: { officeId: office.id, isDefault: true, isActive: true }, select: { id: true } });
+  if (!branch) throw new HttpError(503, 'The office has no active default branch. Contact the proprietor.');
   try {
     const user = await prisma.$transaction(async (tx) => {
       const created = await tx.user.create({
         data: {
           officeId: office.id,
+          branchId: branch.id,
           email,
           passwordHash: await hashPassword(req.body.password),
           firstName,

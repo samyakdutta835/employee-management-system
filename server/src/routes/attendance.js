@@ -2,9 +2,10 @@ import { Router } from 'express';
 import { prisma } from '../config/prisma.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../utils/http.js';
+import { branchIdForRequest, branchRelationScope } from '../utils/branchScope.js';
 
 const router = Router();
-const EMPLOYEE_SELECT = { id: true, firstName: true, lastName: true, email: true, jobTitle: true, employeeCode: true, role: true };
+const EMPLOYEE_SELECT = { id: true, firstName: true, lastName: true, email: true, jobTitle: true, employeeCode: true, role: true, branch: { select: { id: true, code: true, name: true } } };
 const ATTENDANCE_SELECT = {
   id: true,
   userId: true,
@@ -192,7 +193,8 @@ router.get('/team', requirePermission('REVIEW_ATTENDANCE'), asyncHandler(async (
   const pageSize = parsePositiveInt(req.query.pageSize, 25, 100);
   const search = typeof req.query.q === 'string' ? req.query.q.trim() : '';
   if (search.length > 100) throw new HttpError(400, 'Search must be 100 characters or fewer.');
-  const where = { workDate: { gte: from, lte: to }, user: { officeId: req.auth.user.officeId } };
+  const branchId = branchIdForRequest(req.auth.user, req.query.branchId);
+  const where = { workDate: { gte: from, lte: to }, user: { officeId: req.auth.user.officeId, ...(branchId ? { branchId } : {}) } };
   if (req.query.employeeId !== undefined) {
     if (typeof req.query.employeeId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.query.employeeId)) {
       throw new HttpError(400, 'Employee id is invalid.');
@@ -237,7 +239,7 @@ router.patch('/:id', requirePermission('REVIEW_ATTENDANCE'), asyncHandler(async 
   if (!Object.hasOwn(body, 'checkInAt') && !Object.hasOwn(body, 'checkOutAt')) throw new HttpError(400, 'Choose a check-in or check-out time to correct.');
 
   const existing = await prisma.attendance.findFirst({
-    where: { id: req.params.id, user: { officeId: req.auth.user.officeId } },
+    where: { id: req.params.id, ...branchRelationScope(req.auth.user) },
     select: ATTENDANCE_SELECT,
   });
   if (!existing) throw new HttpError(404, 'Attendance record was not found.');

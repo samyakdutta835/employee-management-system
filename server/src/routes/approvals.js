@@ -9,9 +9,9 @@ const PERMISSIONS = ['MANAGE_EMPLOYEES', 'REVIEW_ATTENDANCE', 'REVIEW_LEAVE', 'M
 
 router.use(requireAuth, requireRole('PROPRIETOR'));
 
-router.get('/pending-accounts', asyncHandler(async (_req, res) => {
+router.get('/pending-accounts', asyncHandler(async (req, res) => {
   const users = await prisma.user.findMany({
-    where: { accountStatus: 'PENDING' },
+    where: { officeId: req.auth.user.officeId, accountStatus: 'PENDING' },
     orderBy: { createdAt: 'asc' },
     select: { id: true, email: true, firstName: true, lastName: true, phone: true, jobTitle: true, createdAt: true, accountStatus: true },
   });
@@ -23,7 +23,7 @@ router.post('/accounts/:id/decision', asyncHandler(async (req, res) => {
   if (!['approve', 'reject'].includes(decision)) throw new HttpError(400, 'Choose approve or reject.');
   const result = await prisma.$transaction(async (tx) => {
     const updated = await tx.user.updateMany({
-      where: { id: req.params.id, accountStatus: 'PENDING', role: 'EMPLOYEE' },
+      where: { id: req.params.id, officeId: req.auth.user.officeId, accountStatus: 'PENDING', role: 'EMPLOYEE' },
       data: {
         accountStatus: decision === 'approve' ? 'ACTIVE' : 'REJECTED',
         approvedAt: decision === 'approve' ? new Date() : null,
@@ -56,9 +56,9 @@ router.post('/accounts/:id/decision', asyncHandler(async (req, res) => {
   res.json({ user: result });
 }));
 
-router.get('/staff', asyncHandler(async (_req, res) => {
+router.get('/staff', asyncHandler(async (req, res) => {
   const users = await prisma.user.findMany({
-    where: { role: { in: ['EMPLOYEE', 'SENIOR_STAFF'] }, accountStatus: 'ACTIVE' },
+    where: { officeId: req.auth.user.officeId, role: { in: ['EMPLOYEE', 'SENIOR_STAFF'] }, accountStatus: 'ACTIVE' },
     orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
     select: { id: true, firstName: true, lastName: true, email: true, role: true, permissionGrants: { select: { permission: true } } },
   });
@@ -74,7 +74,7 @@ router.put('/staff/:id/access', asyncHandler(async (req, res) => {
   if (role === 'EMPLOYEE' && permissions.length) throw new HttpError(400, 'Employees cannot hold senior staff permissions.');
 
   const result = await prisma.$transaction(async (tx) => {
-    const target = await tx.user.findUnique({ where: { id: req.params.id }, select: { id: true, role: true, accountStatus: true } });
+    const target = await tx.user.findFirst({ where: { id: req.params.id, officeId: req.auth.user.officeId }, select: { id: true, role: true, accountStatus: true } });
     if (!target || target.role === 'PROPRIETOR') throw new HttpError(404, 'That staff account was not found.');
     if (target.accountStatus !== 'ACTIVE') throw new HttpError(409, 'Only active accounts can be assigned a staff role.');
     await tx.user.update({ where: { id: target.id }, data: { role } });

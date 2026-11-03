@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { prisma } from '../config/prisma.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../utils/http.js';
+import { branchIdForRequest } from '../utils/branchScope.js';
 
 const router = Router();
 router.use(requireAuth, requirePermission('VIEW_REPORTS'));
@@ -54,20 +55,21 @@ function localTimestamp(value, timeZone) {
   return `${fields.year}-${fields.month}-${fields.day} ${fields.hour}:${fields.minute}:${fields.second}`;
 }
 
-async function reportData(officeId, from, to) {
+async function reportData(officeId, branchId, from, to) {
+  const userWhere = { officeId, ...(branchId ? { branchId } : {}) };
   const [attendanceRows, leaveRows, accountStatusRows] = await Promise.all([
     prisma.attendance.findMany({
-      where: { workDate: { gte: from, lte: to }, user: { officeId } },
+      where: { workDate: { gte: from, lte: to }, user: userWhere },
       select: { id: true, userId: true, workDate: true },
       orderBy: [{ workDate: 'asc' }, { checkInAt: 'asc' }],
       take: 25_000,
     }),
     prisma.leaveRequest.findMany({
-      where: { startDate: { lte: to }, endDate: { gte: from }, requester: { officeId } },
+      where: { startDate: { lte: to }, endDate: { gte: from }, requester: userWhere },
       select: { type: true, status: true, days: true },
       take: 25_000,
     }),
-    prisma.user.groupBy({ by: ['accountStatus'], where: { officeId, role: { in: ['EMPLOYEE', 'SENIOR_STAFF'] } }, _count: { _all: true } }),
+    prisma.user.groupBy({ by: ['accountStatus'], where: { ...userWhere, role: { in: ['EMPLOYEE', 'SENIOR_STAFF'] } }, _count: { _all: true } }),
   ]);
   const attendanceByDate = new Map();
   for (const record of attendanceRows) {
@@ -97,10 +99,14 @@ async function reportData(officeId, from, to) {
 router.get('/', asyncHandler(async (req, res) => {
   const office = await prisma.office.findUnique({ where: { id: req.auth.user.officeId }, select: { timeZone: true } });
   if (!office) throw new HttpError(404, 'The office was not found.');
+  const branchId = branchIdForRequest(req.auth.user, req.query.branchId);
   const range = rangeFor(req.query, office.timeZone);
-  const report = await reportData(req.auth.user.officeId, range.from, range.to);
+  const [report, branch] = await Promise.all([
+    reportData(req.auth.user.officeId, branchId, range.from, range.to),
+    branchId ? prisma.branch.findFirst({ where: { id: branchId, officeId: req.auth.user.officeId }, select: { id: true, code: true, name: true } }) : Promise.resolve(null),
+  ]);
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ report, range: { from: dateKey(range.from), to: dateKey(range.to) }, timeZone: office.timeZone });
+  res.json({ report, range: { from: dateKey(range.from), to: dateKey(range.to) }, timeZone: office.timeZone, branch });
 }));
 
 router.get('/export', asyncHandler(async (req, res) => {
@@ -108,36 +114,38 @@ router.get('/export', asyncHandler(async (req, res) => {
   if (!['attendance', 'leave'].includes(type)) throw new HttpError(400, 'Choose attendance or leave as the report type.');
   const office = await prisma.office.findUnique({ where: { id: req.auth.user.officeId }, select: { timeZone: true } });
   if (!office) throw new HttpError(404, 'The office was not found.');
+  const branchId = branchIdForRequest(req.auth.user, req.query.branchId);
+  const userWhere = { officeId: req.auth.user.officeId, ...(branchId ? { branchId } : {}) };
   const range = rangeFor(req.query, office.timeZone);
   let rows;
   if (type === 'attendance') {
     const records = await prisma.attendance.findMany({
-      where: { workDate: { gte: range.from, lte: range.to }, user: { officeId: req.auth.user.officeId } },
-      include: { user: { select: { employeeCode: true, firstName: true, lastName: true, jobTitle: true } } },
+      where: { workDate: { gte: range.from, lte: range.to }, user: userWhere },
+      include: { user: { select: { employeeCode: true, firstName: true, lastName: true, jobTitle: true, branch: { select: { name: true } } } } },
       orderBy: [{ workDate: 'asc' }, { user: { lastName: 'asc' } }, { checkInAt: 'asc' }],
       take: 25_000,
     });
     rows = [
-      ['Employee code', 'First name', 'Last name', 'Job title', 'Office date', 'Check-in (office time)', 'Check-out (office time)', 'Hours'],
+      ['Employee code', 'First name', 'Last name', 'Job title', 'Branch', 'Office date', 'Check-in (office time)', 'Check-out (office time)', 'Hours'],
       ...records.map((record) => {
         const hours = record.checkOutAt ? Math.max(0, (record.checkOutAt - record.checkInAt) / 3_600_000).toFixed(2) : '';
-        return [record.user.employeeCode, record.user.firstName, record.user.lastName, record.user.jobTitle, dateKey(record.workDate), localTimestamp(record.checkInAt, office.timeZone), localTimestamp(record.checkOutAt, office.timeZone), hours];
+        return [record.user.employeeCode, record.user.firstName, record.user.lastName, record.user.jobTitle, record.user.branch.name, dateKey(record.workDate), localTimestamp(record.checkInAt, office.timeZone), localTimestamp(record.checkOutAt, office.timeZone), hours];
       }),
     ];
   } else {
     const records = await prisma.leaveRequest.findMany({
-      where: { startDate: { lte: range.to }, endDate: { gte: range.from }, requester: { officeId: req.auth.user.officeId } },
+      where: { startDate: { lte: range.to }, endDate: { gte: range.from }, requester: userWhere },
       include: {
-        requester: { select: { employeeCode: true, firstName: true, lastName: true, jobTitle: true } },
+        requester: { select: { employeeCode: true, firstName: true, lastName: true, jobTitle: true, branch: { select: { name: true } } } },
         reviewer: { select: { firstName: true, lastName: true } },
       },
       orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }],
       take: 25_000,
     });
     rows = [
-      ['Employee code', 'First name', 'Last name', 'Job title', 'Type', 'Status', 'Start date', 'End date', 'Working days', 'Reviewer', 'Reviewed at'],
+      ['Employee code', 'First name', 'Last name', 'Job title', 'Branch', 'Type', 'Status', 'Start date', 'End date', 'Working days', 'Reviewer', 'Reviewed at'],
       ...records.map((record) => [
-        record.requester.employeeCode, record.requester.firstName, record.requester.lastName, record.requester.jobTitle,
+        record.requester.employeeCode, record.requester.firstName, record.requester.lastName, record.requester.jobTitle, record.requester.branch.name,
         record.type, record.status, dateKey(record.startDate), dateKey(record.endDate), record.days,
         record.reviewer ? `${record.reviewer.firstName} ${record.reviewer.lastName}` : '',
         localTimestamp(record.reviewedAt, office.timeZone),

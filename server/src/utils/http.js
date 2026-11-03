@@ -28,5 +28,6 @@ export function publicUser(user) {
     accountStatus: user.accountStatus,
     permissions: user.permissionGrants?.map((grant) => grant.permission) ?? [],
     office: user.office ? { id: user.office.id, name: user.office.name, timeZone: user.office.timeZone } : undefined,
+    branch: user.branch ? { id: user.branch.id, code: user.branch.code, name: user.branch.name, address: user.branch.address } : undefined,
   };
 }

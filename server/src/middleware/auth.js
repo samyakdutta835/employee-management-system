@@ -12,6 +12,7 @@ export const requireAuth = asyncHandler(async (req, res, next) => {
       user: {
         include: {
           office: true,
+          branch: true,
           permissionGrants: { select: { permission: true } },
         },
       },

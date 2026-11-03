@@ -1,6 +1,6 @@
 # Employee Management System
 
-A single-office employee management application built with **PERN**, **JavaScript**, **Prisma**, and **Tailwind CSS**. Designed for an initial team of 25–40 employees, with multi-branch support planned for the final phase.
+A single-company employee management application with multiple branch locations, built with **PERN**, **JavaScript**, **Prisma**, and **Tailwind CSS**. Designed for an initial team of 25–40 employees.
 
 ## Stack
 - Frontend: React + Vite, JavaScript, Tailwind CSS, Lucide React
@@ -11,15 +11,15 @@ A single-office employee management application built with **PERN**, **JavaScrip
 
 ## Roles and account access
 - **Proprietor:** full access to company data, users, role assignments, policies, and settings.
-- **Senior staff:** day-to-day office operations, with permissions set by the proprietor. They cannot grant proprietor access or change ownership.
+- **Senior staff:** day-to-day operations with permissions set by the proprietor and limited to their assigned branch. They cannot grant proprietor access or change ownership.
 - **Employee:** self-service access to their own profile, attendance, and leave requests, plus any shared company information.
-- **New employee account:** self-registration creates a pending account. A proprietor must approve it before it can access the workspace. Registration never lets someone choose a privileged role.
+- **New employee account:** self-registration creates a pending account in the default branch. A proprietor must approve it before it can access the workspace and can reassign it to another branch. Registration never lets someone choose a privileged role.
 
 The API will enforce every permission. Hiding a button or page in React is not an authorization control. The first proprietor account will be created through a controlled setup step, not public registration.
 
 ## Worklance implementation phases
 
-We will complete and review one phase at a time. The initial release is for one office and about 25–40 employees; branch support is deliberately saved for the final phase.
+We will complete and review one phase at a time. Payroll is deferred until its business and local compliance rules are defined; branch support proceeds as Phase 10.
 
 1. **Foundation and product rules** — confirm the role boundaries and office policies as needed; establish the Worklance app shell, responsive navigation, Tailwind design tokens, accessible light/dark theme toggle with saved preference, route structure, API health connection, and local environment guidance.
 2. **Database foundation** — connect PostgreSQL through Prisma, define the initial single-office data model and constraints, create the first migration, and add safe database setup/seed steps. Keep credentials in local environment files.
@@ -29,12 +29,12 @@ We will complete and review one phase at a time. The initial release is for one 
 6. **Leave management** — request leave, review and approve/decline it according to role, track balances/status, and prevent conflicting or invalid requests. Initial annual and sick leave allowances use office defaults; policy configuration is part of Phase 7.
 7. **Office operations** — configure work hours, workdays, timezone, and leave allowances; manage office holidays, announcements, and shared policies.
 8. **Dashboards, reporting, and notifications** — provide role-appropriate summaries, operational reports/exports, and in-app updates for approvals and requests.
-9. **Payroll and payslips** — only after compensation rules, currency, pay periods, and applicable local requirements are defined; restrict access to authorized roles.
-10. **Branches (final phase)** — add branch records, employee assignment, branch-aware filtering and permissions, and migration of existing single-office records.
+9. **Payroll and payslips (deferred)** — postponed by product decision until compensation rules, currency, pay periods, and applicable local requirements are defined.
+10. **Branches** — add branch records, employee assignment, branch-aware filtering and permissions, and migration of existing single-office records.
 
 ### Current position
 
-**Phases 1–7 are implemented and verified; Phase 8 is in progress.** The single-office Prisma schema, migrations, and idempotent office seed are in place. The development app connects to the `worklance_dev` database in Neon; migrations through Phase 8 have been applied and the main office is seeded. The pre-existing `neondb` database had a different schema and migration history, so it was left untouched. Phase 3 provides first-proprietor setup, employee registration and approval, login/logout, server-side sessions, and role/permission checks. Phase 4 adds a permission-checked employee directory, profile editing, employee self-service for name and phone, directory search and filters, and proprietor-only account suspension/reactivation. Phase 5 adds office-local attendance records, employee check-in/out and history, and permission-checked team review with audited corrections. Phase 6 adds leave requests, employee cancellation of pending requests, office-scoped reviewer decisions, yearly balance tracking, conflict checks, and audit entries. Phase 7 adds configurable office rules, holidays, shared announcements, and policies. Phase 8 replaces the illustrative dashboard with role-appropriate live summaries, adds permission-gated operational reports and CSV exports, and delivers in-app notifications for account and leave-request activity. Leave-day counts are saved when a request is submitted so future rule changes do not alter existing requests. Create the first proprietor through the setup screen before using the workspace.
+**Phases 1–8 are implemented and verified; Phase 9 payroll is intentionally deferred; Phase 10 branch support is in progress.** The Prisma schema, migrations, and idempotent office seed are in place. The development app uses the `worklance_dev` database in Neon; migrations through Phase 8 have been applied and the main office is seeded. The pre-existing `neondb` database had a different schema and migration history, so it was left untouched. Phase 3 provides first-proprietor setup, employee registration and approval, login/logout, server-side sessions, and role/permission checks. Phase 4 adds a permission-checked employee directory, profile editing, employee self-service for name and phone, directory search and filters, and proprietor-only account suspension/reactivation. Phase 5 adds office-local attendance records, employee check-in/out and history, and permission-checked team review with audited corrections. Phase 6 adds leave requests, employee cancellation of pending requests, office-scoped reviewer decisions, yearly balance tracking, conflict checks, and audit entries. Phase 7 adds configurable office rules, holidays, shared announcements, and policies. Phase 8 provides role-appropriate live summaries, permission-gated operational reports and CSV exports, and in-app notifications for account and leave-request activity. Leave-day counts are saved when a request is submitted so future rule changes do not alter existing requests. The Phase 10 migration creates a default Main Branch and assigns all existing accounts to it; the proprietor can then create other branches and reassign employees. Senior staff directory, attendance, leave review, dashboard, and report access is restricted to their assigned branch. Before using the new branch features on an existing database, run `npm run prisma:generate`, `npm run prisma:deploy`, then `npm run prisma:seed` from `server/`. Confirm the Neon connection points to `worklance_dev`. Create the first proprietor through the setup screen before using the workspace.
 
 For local development, start the server and client in separate terminals. Vite forwards `/api` requests to `http://localhost:5000` by default:
 
@@ -67,7 +67,7 @@ If the API is hosted on a different origin, copy `client/.env.example` to `clien
    npm install
    ```
 2. In Neon, create a separate development database named `worklance_dev` (for example, from the SQL Editor with `CREATE DATABASE worklance_dev;`). Copy `server/.env.example` to `server/.env`; set `DATABASE_URL` to the pooled URL and `DIRECT_URL` to the direct, unpooled URL for `worklance_dev`. Keep `server/.env` private; it is ignored by Git. Generate a random `PROPRIETOR_SETUP_TOKEN` with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"` and save it in `server/.env`. The first account setup form asks for this value from the private environment file; setup becomes unavailable after a proprietor is created.
-3. From `server/`, generate Prisma Client, apply the checked-in migrations, and seed the single office:
+3. From `server/`, generate Prisma Client, apply the checked-in migrations, and seed the office and default branch:
    ```bash
    npm run prisma:generate
    npm run prisma:migrate
@@ -131,3 +131,15 @@ This ZIP is a starter scaffold, not a completed or production-ready system. We w
 - **Reports** is available to the proprietor and senior staff granted `VIEW_REPORTS`. It summarizes attendance and leave activity and exports attendance or leave CSV files for a selected range of up to 366 days.
 - In-app notifications are private to each recipient. They cover new employee registrations, account approvals, leave requests, cancellations, and review decisions; users can mark one or all notifications read.
 - Apply the Phase 8 migration in an existing environment with `cd server && npm run prisma:deploy`.
+
+## Phase 9 status
+
+- Payroll and payslips are deferred. No payroll records, compensation fields, or payroll screens are included in this phase sequence.
+
+## Phase 10 notes
+
+- Branches belong to the existing office. Each branch has a code, name, optional address, active status, and a default-for-new-accounts setting.
+- The migration creates a `MAIN` / **Main Branch** for each existing office and assigns current users to it. Existing attendance, leave, and account records remain linked through their employees.
+- Proprietors can create and maintain branches, choose the default branch, filter people/attendance/leave/reports by branch, and reassign non-proprietor accounts. A branch with assigned accounts cannot be deactivated; move them first.
+- Senior staff retain their existing granted permissions, scoped to their assigned branch by the API. Employees and senior staff cannot switch branch filters to access another branch.
+- Branch support is still in progress. From `server/`, regenerate Prisma Client and apply the checked-in migration with `npm run prisma:generate` followed by `npm run prisma:deploy`; then run `npm run prisma:seed`. Confirm the Neon connection points to `worklance_dev` before applying it.

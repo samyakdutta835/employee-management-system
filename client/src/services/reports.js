@@ -13,9 +13,9 @@ function query(values) {
 }
 
 export const reportsApi = {
-  summary: (from, to, signal) => request(`/api/reports${query({ from, to })}`, { signal }),
-  async exportCsv(type, from, to) {
-    const response = await fetch(`${configuredBaseUrl}/api/reports/export${query({ type, from, to })}`, { credentials: 'include' });
+  summary: (from, to, branchId, signal) => request(`/api/reports${query({ from, to, branchId })}`, { signal }),
+  async exportCsv(type, from, to, branchId) {
+    const response = await fetch(`${configuredBaseUrl}/api/reports/export${query({ type, from, to, branchId })}`, { credentials: 'include' });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
       throw new Error(data.error || `Export failed (${response.status})`);

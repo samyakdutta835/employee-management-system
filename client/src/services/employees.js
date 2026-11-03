@@ -20,11 +20,12 @@ async function request(path, options = {}) {
 }
 
 export const employeeApi = {
-  async list({ q = '', status = '', role = '', page = 1, pageSize = 10, signal } = {}) {
+  async list({ q = '', status = '', role = '', branchId = '', page = 1, pageSize = 10, signal } = {}) {
     const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
     if (q.trim()) query.set('q', q.trim());
     if (status) query.set('status', status);
     if (role) query.set('role', role);
+    if (branchId) query.set('branchId', branchId);
     return request(`/api/employees?${query}`, { signal });
   },
   getSelf: () => request('/api/employees/me'),

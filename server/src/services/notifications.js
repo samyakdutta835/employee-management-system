@@ -6,16 +6,16 @@ export async function notifyUsers(tx, userIds, notification) {
   });
 }
 
-export async function officeReviewers(tx, officeId, permission, excludeUserId) {
+export async function officeReviewers(tx, officeId, permission, excludeUserId, branchId) {
+  const roleScope = branchId
+    ? { OR: [{ role: 'PROPRIETOR' }, { role: 'SENIOR_STAFF', branchId, permissionGrants: { some: { permission } } }] }
+    : { OR: [{ role: 'PROPRIETOR' }, { role: 'SENIOR_STAFF', permissionGrants: { some: { permission } } }] };
   const reviewers = await tx.user.findMany({
     where: {
       officeId,
       accountStatus: 'ACTIVE',
       ...(excludeUserId ? { id: { not: excludeUserId } } : {}),
-      OR: [
-        { role: 'PROPRIETOR' },
-        { role: 'SENIOR_STAFF', permissionGrants: { some: { permission } } },
-      ],
+      ...roleScope,
     },
     select: { id: true },
   });

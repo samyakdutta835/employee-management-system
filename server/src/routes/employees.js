@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { prisma } from '../config/prisma.js';
 import { requireAuth, requirePermission, requireRole } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../utils/http.js';
+import { branchScope } from '../utils/branchScope.js';
 
 const router = Router();
 const ACCOUNT_STATUSES = ['PENDING', 'ACTIVE', 'REJECTED', 'SUSPENDED'];
@@ -11,6 +12,7 @@ const SELF_FIELDS = new Set(['firstName', 'lastName', 'phone']);
 const EMPLOYEE_SELECT = {
   id: true,
   officeId: true,
+  branchId: true,
   email: true,
   firstName: true,
   lastName: true,
@@ -24,6 +26,7 @@ const EMPLOYEE_SELECT = {
   createdAt: true,
   updatedAt: true,
   office: { select: { id: true, name: true, timeZone: true } },
+  branch: { select: { id: true, code: true, name: true, address: true } },
   permissionGrants: { select: { permission: true } },
 };
 
@@ -52,6 +55,7 @@ function employeeView(user) {
     updatedAt: user.updatedAt,
     permissions: user.permissionGrants?.map((grant) => grant.permission) ?? [],
     office: user.office ? { id: user.office.id, name: user.office.name, timeZone: user.office.timeZone } : undefined,
+    branch: user.branch ? { id: user.branch.id, code: user.branch.code, name: user.branch.name, address: user.branch.address } : undefined,
   };
 }
 
@@ -93,7 +97,7 @@ function parsePositiveInt(value, fallback, max) {
 
 router.get('/me', asyncHandler(async (req, res) => {
   const user = await prisma.user.findFirst({
-    where: { id: req.auth.user.id, officeId: req.auth.user.officeId },
+    where: { id: req.auth.user.id, officeId: req.auth.user.officeId, ...branchScope(req.auth.user) },
     select: EMPLOYEE_SELECT,
   });
   if (!user) throw new HttpError(404, 'Your employee profile was not found.');
@@ -133,7 +137,7 @@ router.get('/', requirePermission('MANAGE_EMPLOYEES'), asyncHandler(async (req, 
   if (status && !ACCOUNT_STATUSES.includes(status)) throw new HttpError(400, 'Account status filter is invalid.');
   if (role && !USER_ROLES.includes(role)) throw new HttpError(400, 'Role filter is invalid.');
 
-  const where = { officeId: req.auth.user.officeId };
+  const where = { officeId: req.auth.user.officeId, ...branchScope(req.auth.user, req.query.branchId) };
   if (status) where.accountStatus = status;
   if (role) where.role = role;
   if (search) {
@@ -166,7 +170,7 @@ router.get('/', requirePermission('MANAGE_EMPLOYEES'), asyncHandler(async (req, 
 router.get('/:id', requirePermission('MANAGE_EMPLOYEES'), asyncHandler(async (req, res) => {
   validateId(req.params.id);
   const employee = await prisma.user.findFirst({
-    where: { id: req.params.id, officeId: req.auth.user.officeId },
+    where: { id: req.params.id, officeId: req.auth.user.officeId, ...branchScope(req.auth.user) },
     select: EMPLOYEE_SELECT,
   });
   if (!employee) throw new HttpError(404, 'Employee was not found.');
@@ -178,7 +182,7 @@ router.patch('/:id', requirePermission('MANAGE_EMPLOYEES'), asyncHandler(async (
   validateId(req.params.id);
   const data = getPatch(req.body, MANAGER_FIELDS);
   const existing = await prisma.user.findFirst({
-    where: { id: req.params.id, officeId: req.auth.user.officeId },
+    where: { id: req.params.id, officeId: req.auth.user.officeId, ...branchScope(req.auth.user) },
     select: { id: true, role: true },
   });
   if (!existing) throw new HttpError(404, 'Employee was not found.');
@@ -215,7 +219,7 @@ router.patch('/:id/status', requireRole('PROPRIETOR'), asyncHandler(async (req, 
 
   const result = await prisma.$transaction(async (tx) => {
     const existing = await tx.user.findFirst({
-      where: { id: req.params.id, officeId: req.auth.user.officeId },
+      where: { id: req.params.id, officeId: req.auth.user.officeId, ...branchScope(req.auth.user) },
       select: { id: true, role: true, accountStatus: true },
     });
     if (!existing || existing.role === 'PROPRIETOR' || !['ACTIVE', 'SUSPENDED'].includes(existing.accountStatus)) {

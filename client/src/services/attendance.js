@@ -19,13 +19,14 @@ async function request(path, options = {}) {
   return data;
 }
 
-function queryString({ from, to, page, pageSize, q, signal } = {}) {
+function queryString({ from, to, page, pageSize, q, branchId, signal } = {}) {
   const query = new URLSearchParams();
   if (from) query.set('from', from);
   if (to) query.set('to', to);
   if (page) query.set('page', String(page));
   if (pageSize) query.set('pageSize', String(pageSize));
   if (q?.trim()) query.set('q', q.trim());
+  if (branchId) query.set('branchId', branchId);
   return { query: query.size ? `?${query}` : '', signal };
 }
 

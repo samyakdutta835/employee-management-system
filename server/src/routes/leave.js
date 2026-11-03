@@ -3,6 +3,7 @@ import { prisma } from '../config/prisma.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../utils/http.js';
 import { notifyUsers, officeReviewers } from '../services/notifications.js';
+import { branchIdForRequest, branchRelationScope } from '../utils/branchScope.js';
 
 const router = Router();
 const LEAVE_TYPES = ['ANNUAL', 'SICK', 'UNPAID', 'OTHER'];
@@ -225,7 +226,7 @@ router.post('/requests', asyncHandler(async (req, res) => {
         details: { type: created.type, startDate: dateKey(created.startDate), endDate: dateKey(created.endDate), days },
       },
     });
-    const reviewers = await officeReviewers(tx, req.auth.user.officeId, 'REVIEW_LEAVE', req.auth.user.id);
+    const reviewers = await officeReviewers(tx, req.auth.user.officeId, 'REVIEW_LEAVE', req.auth.user.id, req.auth.user.branchId);
     await notifyUsers(tx, reviewers, {
       type: 'LEAVE_REQUESTED',
       title: 'Leave request to review',
@@ -251,7 +252,7 @@ router.patch('/requests/:id/cancel', asyncHandler(async (req, res) => {
     await tx.auditLog.create({
       data: { actorId: req.auth.user.id, action: 'LEAVE_REQUEST_CANCELLED', targetType: 'LeaveRequest', targetId: cancelled.id, details: { type: cancelled.type } },
     });
-    const reviewers = await officeReviewers(tx, req.auth.user.officeId, 'REVIEW_LEAVE', req.auth.user.id);
+    const reviewers = await officeReviewers(tx, req.auth.user.officeId, 'REVIEW_LEAVE', req.auth.user.id, req.auth.user.branchId);
     await notifyUsers(tx, reviewers, {
       type: 'LEAVE_CANCELLED',
       title: 'Leave request cancelled',
@@ -268,12 +269,13 @@ router.patch('/requests/:id/cancel', asyncHandler(async (req, res) => {
 router.get('/team', requirePermission('REVIEW_LEAVE'), asyncHandler(async (req, res) => {
   const status = req.query.status ?? 'PENDING';
   if (status !== 'ALL' && !['PENDING', 'APPROVED', 'DECLINED', 'CANCELLED'].includes(status)) throw new HttpError(400, 'Choose a valid leave status filter.');
+  const branchId = branchIdForRequest(req.auth.user, req.query.branchId);
   const records = await prisma.leaveRequest.findMany({
     where: {
       ...(status === 'ALL' ? {} : { status }),
-      requester: { officeId: req.auth.user.officeId },
+      requester: { officeId: req.auth.user.officeId, ...(branchId ? { branchId } : {}) },
     },
-    include: { requester: { select: { id: true, firstName: true, lastName: true, email: true, jobTitle: true, employeeCode: true } } },
+    include: { requester: { select: { id: true, firstName: true, lastName: true, email: true, jobTitle: true, employeeCode: true, branch: { select: { id: true, code: true, name: true } } } } },
     orderBy: [{ status: 'asc' }, { startDate: 'asc' }, { createdAt: 'asc' }],
     take: 100,
   });
@@ -290,7 +292,7 @@ router.patch('/team/:id/decision', requirePermission('REVIEW_LEAVE'), asyncHandl
 
   const result = await prisma.$transaction(async (tx) => {
     const existing = await tx.leaveRequest.findFirst({
-      where: { id: req.params.id, requester: { officeId: req.auth.user.officeId } },
+      where: { id: req.params.id, ...branchRelationScope(req.auth.user, undefined, 'requester') },
       select: { id: true, userId: true },
     });
     if (!existing) throw new HttpError(404, 'That leave request was not found in your office.');

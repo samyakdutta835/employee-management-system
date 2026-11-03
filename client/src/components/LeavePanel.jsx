@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CalendarDays, Check, Clock3, FileClock, LoaderCircle, RefreshCw, Send, ShieldCheck, UserRound, UsersRound, X } from 'lucide-react';
 import { leaveApi } from '../services/leave.js';
+import { branchApi } from '../services/branches.js';
 
 const cardClass = 'rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-white/10 dark:bg-[#0b0d0c]';
 const fieldClass = 'h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-forest-500 focus:ring-4 focus:ring-forest-500/10 dark:border-white/10 dark:bg-[#090a0a] dark:text-white dark:focus:border-forest-300 dark:focus:ring-forest-300/10';
@@ -49,6 +50,8 @@ export default function LeavePanel({ user }) {
   const canReview = user.role === 'PROPRIETOR' || user.permissions?.includes('REVIEW_LEAVE');
   const [view, setView] = useState('mine');
   const [statusFilter, setStatusFilter] = useState('PENDING');
+  const [branchId, setBranchId] = useState('');
+  const [branches, setBranches] = useState([]);
   const [result, setResult] = useState(null);
   const [teamRequests, setTeamRequests] = useState([]);
   const [draft, setDraft] = useState({ type: 'ANNUAL', startDate: '', endDate: '', reason: '' });
@@ -60,11 +63,18 @@ export default function LeavePanel({ user }) {
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
+    if (user.role !== 'PROPRIETOR') return undefined;
+    const controller = new AbortController();
+    branchApi.list(controller.signal).then(({ branches: items }) => setBranches(items)).catch(() => {});
+    return () => controller.abort();
+  }, [user.role]);
+
+  useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setError('');
     const tasks = [leaveApi.mine(controller.signal)];
-    if (canReview && view === 'team') tasks.push(leaveApi.team(statusFilter, controller.signal));
+    if (canReview && view === 'team') tasks.push(leaveApi.team(statusFilter, branchId, controller.signal));
     Promise.all(tasks)
       .then(([mine, team]) => {
         if (controller.signal.aborted) return;
@@ -75,7 +85,7 @@ export default function LeavePanel({ user }) {
       .catch((loadError) => { if (!controller.signal.aborted) setError(loadError.message); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [canReview, view, statusFilter, refreshKey]);
+  }, [canReview, view, statusFilter, branchId, refreshKey]);
 
   async function createRequest(event) {
     event.preventDefault();
@@ -130,7 +140,7 @@ export default function LeavePanel({ user }) {
       <section className={`${cardClass} overflow-hidden`}><header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-white/[0.08] sm:px-6"><div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Your requests</h3><p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Recent status and reviewer updates.</p></div><button type="button" aria-label="Refresh leave requests" onClick={() => setRefreshKey((current) => current + 1)} className="grid size-9 place-items-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/[0.06]"><RefreshCw size={14} /></button></header>{loading ? <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500 dark:text-slate-400"><LoaderCircle size={16} className="animate-spin" />Loading requests…</div> : requests.length ? requests.map((request) => <RequestCard key={request.id} request={request} onCancel={cancelRequest} busy={busy === request.id} />) : <div className="flex flex-col items-center py-12 text-center"><span className="grid size-11 place-items-center rounded-xl bg-forest-50 text-forest-800 dark:bg-forest-300/10 dark:text-forest-200"><FileClock size={18} /></span><p className="mt-3 text-xs font-semibold text-slate-800 dark:text-slate-100">No leave requests yet</p><p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">Send a request above to get started.</p></div>}</section>
     </>}
 
-    {view === 'team' && canReview && <section className={`${cardClass} overflow-hidden`}><header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-white/[0.08] sm:px-6"><div><div className="flex items-center gap-2"><ShieldCheck size={16} className="text-forest-800 dark:text-forest-300" /><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Office leave requests</h3></div><p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Decisions are recorded in the audit log.</p></div><div className="flex items-center gap-2"><label className="sr-only" htmlFor="leave-status-filter">Filter requests by status</label><select id="leave-status-filter" className={`${fieldClass} h-9 text-xs`} value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="PENDING">Pending</option><option value="ALL">All statuses</option><option value="APPROVED">Approved</option><option value="DECLINED">Declined</option><option value="CANCELLED">Cancelled</option></select><button type="button" aria-label="Refresh team requests" onClick={() => setRefreshKey((current) => current + 1)} className="grid size-9 place-items-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/[0.06]"><RefreshCw size={14} /></button></div></header><div className="p-4 sm:p-5">{loading ? <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500 dark:text-slate-400"><LoaderCircle size={16} className="animate-spin" />Loading team requests…</div> : teamRequests.length ? <div className="space-y-3">{teamRequests.map((request) => <ReviewCard key={request.id} request={request} notes={reviewNotes[request.id] ?? ''} onNotesChange={(value) => setReviewNotes((current) => ({ ...current, [request.id]: value }))} onDecision={decideRequest} busy={busy === request.id} />)}</div> : <div className="flex flex-col items-center py-12 text-center"><span className="grid size-11 place-items-center rounded-xl bg-forest-50 text-forest-800 dark:bg-forest-300/10 dark:text-forest-200"><Clock3 size={18} /></span><p className="mt-3 text-xs font-semibold text-slate-800 dark:text-slate-100">No requests in this view</p><p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">New office requests will appear here.</p></div>}</div></section>}
+    {view === 'team' && canReview && <section className={`${cardClass} overflow-hidden`}><header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-white/[0.08] sm:px-6"><div><div className="flex items-center gap-2"><ShieldCheck size={16} className="text-forest-800 dark:text-forest-300" /><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Branch leave requests</h3></div><p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Decisions are recorded in the audit log.</p></div><div className="flex flex-wrap items-center gap-2">{user.role === 'PROPRIETOR' && <label><span className="sr-only">Filter by branch</span><select aria-label="Filter by branch" className={`${fieldClass} h-9 text-xs`} value={branchId} onChange={(event) => setBranchId(event.target.value)}><option value="">All branches</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>}<label className="sr-only" htmlFor="leave-status-filter">Filter requests by status</label><select id="leave-status-filter" className={`${fieldClass} h-9 text-xs`} value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="PENDING">Pending</option><option value="ALL">All statuses</option><option value="APPROVED">Approved</option><option value="DECLINED">Declined</option><option value="CANCELLED">Cancelled</option></select><button type="button" aria-label="Refresh team requests" onClick={() => setRefreshKey((current) => current + 1)} className="grid size-9 place-items-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/[0.06]"><RefreshCw size={14} /></button></div></header><div className="p-4 sm:p-5">{loading ? <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500 dark:text-slate-400"><LoaderCircle size={16} className="animate-spin" />Loading team requests…</div> : teamRequests.length ? <div className="space-y-3">{teamRequests.map((request) => <ReviewCard key={request.id} request={request} notes={reviewNotes[request.id] ?? ''} onNotesChange={(value) => setReviewNotes((current) => ({ ...current, [request.id]: value }))} onDecision={decideRequest} busy={busy === request.id} />)}</div> : <div className="flex flex-col items-center py-12 text-center"><span className="grid size-11 place-items-center rounded-xl bg-forest-50 text-forest-800 dark:bg-forest-300/10 dark:text-forest-200"><Clock3 size={18} /></span><p className="mt-3 text-xs font-semibold text-slate-800 dark:text-slate-100">No requests in this view</p><p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">New branch requests will appear here.</p></div>}</div></section>}
 
     <p className="text-[10px] leading-5 text-slate-400">Office managers can update annual and sick allowances in Settings. Pending paid leave requests reserve balance days, and office holidays are excluded from working-day totals.</p>
   </div>;

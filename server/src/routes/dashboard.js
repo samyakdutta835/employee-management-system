@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { prisma } from '../config/prisma.js';
 import { requireAuth } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../utils/http.js';
+import { branchIdForRequest } from '../utils/branchScope.js';
 
 const router = Router();
 const PAID_LEAVE_TYPES = ['ANNUAL', 'SICK'];
@@ -42,6 +43,11 @@ router.get('/', asyncHandler(async (req, res) => {
   const user = req.auth.user;
   const office = await prisma.office.findUnique({ where: { id: user.officeId } });
   if (!office) throw new HttpError(404, 'The office was not found.');
+
+  const branchId = branchIdForRequest(user, req.query.branchId);
+  const scopedUser = { officeId: office.id, ...(branchId ? { branchId } : {}) };
+  const scopedEmployee = { ...scopedUser, accountStatus: 'ACTIVE' };
+  const scopedRequester = { officeId: office.id, ...(branchId ? { branchId } : {}) };
 
   const today = officeDate(office.timeZone);
   const year = today.date.getUTCFullYear();
@@ -86,6 +92,7 @@ router.get('/', asyncHandler(async (req, res) => {
   const response = {
     date: today.key,
     office: { name: office.name, timeZone: office.timeZone, workingDays: office.workingDays, workDayStart: office.workDayStart, workDayEnd: office.workDayEnd },
+    branch: user.branch ? { id: user.branch.id, code: user.branch.code, name: user.branch.name } : null,
     today: {
       isWorkingDay: office.workingDays.includes(weekday) && holidays.length === 0,
       isHoliday: holidays.length > 0,
@@ -101,7 +108,7 @@ router.get('/', asyncHandler(async (req, res) => {
 
   if (canReviewLeave || user.role === 'PROPRIETOR') {
     response.reviewQueue = {
-      pendingLeave: canReviewLeave ? await prisma.leaveRequest.count({ where: { status: 'PENDING', requester: { officeId: office.id } } }) : 0,
+      pendingLeave: canReviewLeave ? await prisma.leaveRequest.count({ where: { status: 'PENDING', requester: scopedRequester } }) : 0,
       pendingAccounts: user.role === 'PROPRIETOR' ? await prisma.user.count({ where: { officeId: office.id, role: 'EMPLOYEE', accountStatus: 'PENDING' } }) : 0,
     };
   }
@@ -111,17 +118,17 @@ router.get('/', asyncHandler(async (req, res) => {
     const upcomingEnd = new Date(today.date);
     upcomingEnd.setUTCDate(upcomingEnd.getUTCDate() + 30);
     const [activePeople, presentToday, onLeaveToday, pendingLeave, pendingAccounts, attendanceRows, upcomingLeave] = await Promise.all([
-      prisma.user.count({ where: { officeId: office.id, accountStatus: 'ACTIVE', role: { in: ['EMPLOYEE', 'SENIOR_STAFF'] } } }),
-      prisma.attendance.count({ where: { workDate: today.date, user: { officeId: office.id, accountStatus: 'ACTIVE', role: { in: ['EMPLOYEE', 'SENIOR_STAFF'] } } } }),
-      prisma.leaveRequest.count({ where: { status: 'APPROVED', startDate: { lte: today.date }, endDate: { gte: today.date }, requester: { officeId: office.id, accountStatus: 'ACTIVE' } } }),
-      prisma.leaveRequest.count({ where: { status: 'PENDING', requester: { officeId: office.id, accountStatus: 'ACTIVE' } } }),
+      prisma.user.count({ where: { ...scopedEmployee, role: { in: ['EMPLOYEE', 'SENIOR_STAFF'] } } }),
+      prisma.attendance.count({ where: { workDate: today.date, user: { ...scopedEmployee, role: { in: ['EMPLOYEE', 'SENIOR_STAFF'] } } } }),
+      prisma.leaveRequest.count({ where: { status: 'APPROVED', startDate: { lte: today.date }, endDate: { gte: today.date }, requester: { ...scopedEmployee } } }),
+      prisma.leaveRequest.count({ where: { status: 'PENDING', requester: { ...scopedEmployee } } }),
       user.role === 'PROPRIETOR' ? prisma.user.count({ where: { officeId: office.id, role: 'EMPLOYEE', accountStatus: 'PENDING' } }) : Promise.resolve(null),
       prisma.attendance.findMany({
-        where: { workDate: { gte: weekStart, lt: new Date(today.date.getTime() + 86_400_000) }, user: { officeId: office.id, role: { in: ['EMPLOYEE', 'SENIOR_STAFF'] } } },
+        where: { workDate: { gte: weekStart, lt: new Date(today.date.getTime() + 86_400_000) }, user: { ...scopedUser, role: { in: ['EMPLOYEE', 'SENIOR_STAFF'] } } },
         select: { workDate: true },
       }),
       prisma.leaveRequest.findMany({
-        where: { status: 'APPROVED', startDate: { gte: today.date, lte: upcomingEnd }, requester: { officeId: office.id, accountStatus: 'ACTIVE' } },
+        where: { status: 'APPROVED', startDate: { gte: today.date, lte: upcomingEnd }, requester: { ...scopedEmployee } },
         orderBy: { startDate: 'asc' }, take: 6,
         select: { id: true, type: true, startDate: true, endDate: true, days: true, requester: { select: { firstName: true, lastName: true, jobTitle: true } } },
       }),

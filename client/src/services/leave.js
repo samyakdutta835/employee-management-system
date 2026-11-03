@@ -21,7 +21,7 @@ async function request(path, options = {}) {
 
 export const leaveApi = {
   mine: (signal) => request('/api/leave/me', { signal }),
-  team: (status, signal) => request(`/api/leave/team?status=${encodeURIComponent(status)}`, { signal }),
+  team: (status, branchId, signal) => request(`/api/leave/team?${new URLSearchParams({ status, ...(branchId ? { branchId } : {}) })}`, { signal }),
   create: (payload) => request('/api/leave/requests', { method: 'POST', body: JSON.stringify(payload) }),
   cancel: (id) => request(`/api/leave/requests/${id}/cancel`, { method: 'PATCH', body: '{}' }),
   decide: (id, payload) => request(`/api/leave/team/${id}/decision`, { method: 'PATCH', body: JSON.stringify(payload) }),

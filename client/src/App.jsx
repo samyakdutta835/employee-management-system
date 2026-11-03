@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   BarChart3,
+  Building2,
   CalendarDays,
   ChevronDown,
   Clock3,
@@ -27,6 +28,7 @@ import OfficeOperationsPanel from './components/OfficeOperationsPanel.jsx';
 import PeoplePanel from './components/PeoplePanel.jsx';
 import ProfilePanel from './components/ProfilePanel.jsx';
 import ReportsPanel from './components/ReportsPanel.jsx';
+import BranchesPanel from './components/BranchesPanel.jsx';
 import { useTheme } from './context/ThemeContext.jsx';
 
 const sections = [
@@ -45,6 +47,7 @@ const sections = [
       { id: 'approvals', label: 'Approvals', icon: FileClock },
       { id: 'reports', label: 'Reports', icon: BarChart3 },
       { id: 'settings', label: 'Settings', icon: Settings2 },
+      { id: 'branches', label: 'Branches', icon: Building2 },
     ],
   },
 ];
@@ -57,6 +60,7 @@ const pages = {
   approvals: { title: 'Approvals', eyebrow: 'Manage' },
   reports: { title: 'Reports', eyebrow: 'Insights' },
   settings: { title: 'Settings', eyebrow: 'Manage' },
+  branches: { title: 'Branches', eyebrow: 'Manage' },
   profile: { title: 'My profile', eyebrow: 'Account' },
 };
 
@@ -95,7 +99,7 @@ function Sidebar({ activePage, onNavigate, onOpenProfile, mobileOpen, onClose, u
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-xs font-semibold text-slate-800 dark:text-slate-100">Your workspace</span>
-            <span className="mt-0.5 block truncate text-[11px] text-slate-500 dark:text-slate-400">Single office</span>
+            <span className="mt-0.5 block truncate text-[11px] text-slate-500 dark:text-slate-400">{user.branch?.name ?? user.office?.name ?? 'Main Branch'}</span>
           </span>
           <ChevronDown size={15} className="text-slate-400" />
         </div>
@@ -103,6 +107,7 @@ function Sidebar({ activePage, onNavigate, onOpenProfile, mobileOpen, onClose, u
         <nav aria-label="Main navigation" className="mt-8 flex-1 space-y-7 overflow-y-auto">
           {sections.map((section) => ({ ...section, items: section.items.filter((item) => {
             if (item.id === 'approvals') return user.role === 'PROPRIETOR';
+            if (item.id === 'branches') return user.role === 'PROPRIETOR';
             if (item.id === 'people') return canManageEmployees;
             if (item.id === 'reports') return user.role === 'PROPRIETOR' || user.permissions?.includes('VIEW_REPORTS');
             return true;
@@ -304,6 +309,10 @@ export default function App() {
                   ? <LeavePanel user={auth.user} />
                   : activePage === 'settings'
                     ? <OfficeOperationsPanel user={auth.user} />
+                    : activePage === 'branches' && auth.user.role === 'PROPRIETOR'
+                      ? <BranchesPanel />
+                    : activePage === 'branches'
+                      ? <AccessNotice onBack={navigateToOverview} title="Branch management is restricted" />
                     : activePage === 'reports' && canViewReports
                       ? <ReportsPanel user={auth.user} />
                       : activePage === 'reports'

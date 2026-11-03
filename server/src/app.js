@@ -11,6 +11,7 @@ import officeRoutes from './routes/office.js';
 import dashboardRoutes from './routes/dashboard.js';
 import reportRoutes from './routes/reports.js';
 import notificationRoutes from './routes/notifications.js';
+import branchRoutes from './routes/branches.js';
 import { HttpError } from './utils/http.js';
 
 const app = express();
@@ -64,6 +65,7 @@ app.use('/api/office', officeRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/branches', branchRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'Route not found' });

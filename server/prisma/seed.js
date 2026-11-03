@@ -13,7 +13,13 @@ async function main() {
     create: { slug: 'main-office', name: officeName, timeZone },
   });
 
-  console.info(`Seeded office: ${office.name} (${office.id})`);
+  await prisma.branch.upsert({
+    where: { officeId_code: { officeId: office.id, code: 'MAIN' } },
+    update: { name: 'Main Branch', isActive: true },
+    create: { officeId: office.id, code: 'MAIN', name: 'Main Branch', isActive: true, isDefault: true },
+  });
+
+  console.info(`Seeded office: ${office.name} (${office.id}) and default branch MAIN`);
 }
 
 main()
