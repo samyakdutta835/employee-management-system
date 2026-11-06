@@ -3,6 +3,7 @@ import { ArrowRight, BadgeCheck, Building2, Eye, EyeOff, KeyRound, ShieldCheck, 
 import { authApi } from '../services/auth.js';
 
 const inputClass = 'h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-forest-500 focus:ring-4 focus:ring-forest-500/10 dark:border-white/10 dark:bg-[#090a0a] dark:text-white dark:focus:border-forest-300 dark:focus:ring-forest-300/10';
+const newPasswordPattern = '(?=.*[A-Z])(?=.*[^A-Za-z0-9\\s]).{8,128}';
 
 function Field({ label, ...props }) {
   return <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">{label}<input className={`${inputClass} mt-1.5`} {...props} /></label>;
@@ -138,8 +139,8 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
               {isSetup && <Field label="Proprietor setup key" name="setupToken" type="password" autoComplete="off" value={form.setupToken} onChange={setField} required />}
               <Field label="Work email" name="email" type="email" autoComplete="email" maxLength={320} value={form.email} onChange={setField} required />
               {isSignup && <div className="grid gap-3 sm:grid-cols-2"><Field label="Job title (optional)" name="jobTitle" maxLength={100} value={form.jobTitle} onChange={setField} /><Field label="Phone (optional)" name="phone" type="tel" maxLength={32} autoComplete="tel" value={form.phone} onChange={setField} /></div>}
-              <PasswordField label="Password" id="auth-password" name="password" autoComplete={isSignup || isSetup ? 'new-password' : 'current-password'} minLength={12} maxLength={128} value={form.password} onChange={setField} required showPassword={showPassword} onToggle={() => setShowPassword((visible) => !visible)} />
-              {(isSignup || isSetup) && <p className="-mt-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">Use at least 12 characters. Your password is securely hashed before it is stored.</p>}
+              <PasswordField label="Password" id="auth-password" name="password" autoComplete={isSignup || isSetup ? 'new-password' : 'current-password'} minLength={8} maxLength={128} pattern={isSignup || isSetup ? newPasswordPattern : undefined} title={isSignup || isSetup ? 'Use at least 8 characters, including one uppercase letter and one special character.' : undefined} value={form.password} onChange={setField} required showPassword={showPassword} onToggle={() => setShowPassword((visible) => !visible)} />
+              {(isSignup || isSetup) && <p className="-mt-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">Use at least 8 characters, including one uppercase letter and one special character. Your password is securely hashed before it is stored.</p>}
               {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs leading-5 text-rose-700 dark:border-rose-300/15 dark:bg-rose-300/[0.06] dark:text-rose-200">{error}</p>}
               <button type="submit" disabled={loading} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest-900 px-4 text-sm font-semibold text-white shadow-md shadow-forest-900/15 transition hover:bg-forest-950 disabled:cursor-wait disabled:opacity-60 dark:bg-forest-300 dark:text-[#10221f] dark:hover:bg-forest-200">{loading ? 'Please wait…' : isSetup ? 'Create proprietor account' : isSignup ? 'Send account request' : 'Sign in'} <ArrowRight size={15} /></button>
             </form>

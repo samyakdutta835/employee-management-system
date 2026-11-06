@@ -6,8 +6,11 @@ const PARAMETERS = { N: 16_384, r: 8, p: 5, keyLength: 64, maxmem: 64 * 1024 * 1
 
 export function validatePassword(password) {
   if (typeof password !== 'string') return 'Password is required.';
-  if ([...password].length < 12) return 'Use a password with at least 12 characters.';
-  if ([...password].length > 128 || Buffer.byteLength(password, 'utf8') > 1024) return 'Password must be 128 characters or fewer.';
+  const length = [...password].length;
+  if (length > 128 || Buffer.byteLength(password, 'utf8') > 1024) return 'Password must be 128 characters or fewer.';
+  if (length < 8) return 'Use a password with at least 8 characters.';
+  if (!/[A-Z]/.test(password)) return 'Include at least one uppercase letter.';
+  if (!/[^A-Za-z0-9\s]/.test(password)) return 'Include at least one special character.';
   return null;
 }
 
