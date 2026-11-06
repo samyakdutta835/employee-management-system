@@ -1,11 +1,34 @@
 import { useState } from 'react';
-import { ArrowRight, BadgeCheck, Building2, KeyRound, ShieldCheck, UsersRound } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Building2, Eye, EyeOff, KeyRound, ShieldCheck, UsersRound } from 'lucide-react';
 import { authApi } from '../services/auth.js';
 
-const inputClass = 'mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-forest-500 focus:ring-4 focus:ring-forest-500/10 dark:border-white/10 dark:bg-[#090a0a] dark:text-white dark:focus:border-forest-300 dark:focus:ring-forest-300/10';
+const inputClass = 'h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-forest-500 focus:ring-4 focus:ring-forest-500/10 dark:border-white/10 dark:bg-[#090a0a] dark:text-white dark:focus:border-forest-300 dark:focus:ring-forest-300/10';
 
 function Field({ label, ...props }) {
-  return <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">{label}<input className={inputClass} {...props} /></label>;
+  return <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">{label}<input className={`${inputClass} mt-1.5`} {...props} /></label>;
+}
+
+function PasswordField({ label, showPassword, onToggle, ...inputProps }) {
+  const id = inputProps.id ?? 'auth-password';
+
+  return (
+    <div>
+      <label htmlFor={id} className="block text-xs font-semibold text-slate-700 dark:text-slate-200">{label}</label>
+      <div className="relative mt-1.5">
+        <input {...inputProps} id={id} type={showPassword ? 'text' : 'password'} className={`${inputClass} pr-12`} />
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label={showPassword ? 'Hide password' : 'Show password'}
+          aria-pressed={showPassword}
+          aria-controls={id}
+          className="absolute right-1 top-1/2 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 dark:text-slate-400 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:ring-forest-300"
+        >
+          {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 function PendingNotice({ email, onBack }) {
@@ -23,6 +46,7 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
   const [mode, setMode] = useState(setupAvailable ? 'setup' : 'login');
   const [pendingEmail, setPendingEmail] = useState('');
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', phone: '', jobTitle: '', password: '', setupToken: '' });
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const isSignup = mode === 'signup';
@@ -35,6 +59,7 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
   function changeMode(nextMode) {
     setError('');
     setPendingEmail('');
+    setShowPassword(false);
     setMode(nextMode);
   }
 
@@ -113,7 +138,7 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
               {isSetup && <Field label="Proprietor setup key" name="setupToken" type="password" autoComplete="off" value={form.setupToken} onChange={setField} required />}
               <Field label="Work email" name="email" type="email" autoComplete="email" maxLength={320} value={form.email} onChange={setField} required />
               {isSignup && <div className="grid gap-3 sm:grid-cols-2"><Field label="Job title (optional)" name="jobTitle" maxLength={100} value={form.jobTitle} onChange={setField} /><Field label="Phone (optional)" name="phone" type="tel" maxLength={32} autoComplete="tel" value={form.phone} onChange={setField} /></div>}
-              <Field label="Password" name="password" type="password" autoComplete={isSignup || isSetup ? 'new-password' : 'current-password'} minLength={12} maxLength={128} value={form.password} onChange={setField} required />
+              <PasswordField label="Password" id="auth-password" name="password" autoComplete={isSignup || isSetup ? 'new-password' : 'current-password'} minLength={12} maxLength={128} value={form.password} onChange={setField} required showPassword={showPassword} onToggle={() => setShowPassword((visible) => !visible)} />
               {(isSignup || isSetup) && <p className="-mt-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">Use at least 12 characters. Your password is securely hashed before it is stored.</p>}
               {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs leading-5 text-rose-700 dark:border-rose-300/15 dark:bg-rose-300/[0.06] dark:text-rose-200">{error}</p>}
               <button type="submit" disabled={loading} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest-900 px-4 text-sm font-semibold text-white shadow-md shadow-forest-900/15 transition hover:bg-forest-950 disabled:cursor-wait disabled:opacity-60 dark:bg-forest-300 dark:text-[#10221f] dark:hover:bg-forest-200">{loading ? 'Please wait…' : isSetup ? 'Create proprietor account' : isSignup ? 'Send account request' : 'Sign in'} <ArrowRight size={15} /></button>
