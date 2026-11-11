@@ -114,6 +114,7 @@ function Sidebar({ activePage, onNavigate, onOpenProfile, mobileOpen, onClose, u
             if (item.id === 'branches') return user.role === 'PROPRIETOR';
             if (item.id === 'people') return canManageEmployees;
             if (item.id === 'reports') return user.role === 'PROPRIETOR' || user.permissions?.includes('VIEW_REPORTS');
+            if (item.id === 'payroll') return ['PROPRIETOR', 'SENIOR_STAFF', 'EMPLOYEE'].includes(user.role);
             return true;
           }) })).map((section) => (
             <div key={section.label}>
@@ -139,14 +140,6 @@ function Sidebar({ activePage, onNavigate, onOpenProfile, mobileOpen, onClose, u
             </div>
           ))}
         </nav>
-
-        <div className="rounded-2xl border border-forest-200 bg-gradient-to-br from-forest-50 to-amber-50/70 p-3.5 dark:border-white/10 dark:from-[#0b0d0c] dark:to-[#0b0d0c]">
-          <div className="flex items-center gap-2 text-forest-900 dark:text-forest-300">
-            <ShieldCheck size={15} />
-            <span className="text-[11px] font-semibold">Built for your team</span>
-          </div>
-          <p className="mt-1.5 text-[11px] leading-5 text-slate-600 dark:text-slate-400">One clear place for your people and everyday work.</p>
-        </div>
 
         <div className="mt-4 flex items-center gap-2 border-t border-slate-100 px-2 pt-4 dark:border-white/10">
           <button type="button" onClick={onOpenProfile} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-forest-500">

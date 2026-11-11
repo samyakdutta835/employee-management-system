@@ -15,6 +15,24 @@ const json = (method, value) => ({ method, body: JSON.stringify(value) });
 
 export const payrollApi = {
   slips: (signal) => request('/api/payroll/me/slips', { signal }),
+  ownerSlips: (branchId, period, signal) => {
+    const query = new URLSearchParams(Object.entries({ branchId, period }).filter(([, value]) => value));
+    const queryString = query.toString();
+    return request(`/api/payroll/admin/slips${queryString ? `?${queryString}` : ''}`, { signal });
+  },
+  ownerSlip: (entryId) => request(`/api/payroll/admin/slips/${entryId}`),
+  async downloadPdf(entryId, ownerAccess = false) {
+    const path = ownerAccess ? `/api/payroll/admin/slips/${entryId}/pdf` : `/api/payroll/me/slips/${entryId}/pdf`;
+    const response = await fetch(`${configuredBaseUrl}${path}`, { credentials: 'include' });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || `PDF download failed (${response.status})`);
+    }
+    return {
+      blob: await response.blob(),
+      filename: response.headers.get('content-disposition')?.match(/filename="?([^";]+)"?/i)?.[1],
+    };
+  },
   compensation: (branchId, signal) => request(`/api/payroll/compensation${branchId ? `?branchId=${encodeURIComponent(branchId)}` : ''}`, { signal }),
   saveCompensation: (userId, profile) => request(`/api/payroll/compensation/${userId}`, json('PUT', profile)),
   runs: (branchId, signal) => request(`/api/payroll/runs${branchId ? `?branchId=${encodeURIComponent(branchId)}` : ''}`, { signal }),

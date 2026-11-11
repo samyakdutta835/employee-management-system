@@ -136,6 +136,8 @@ This ZIP is a starter scaffold, not a completed or production-ready system. We w
 
 - Monthly payroll records use INR and `DECIMAL(12,2)` amounts. Each branch can have one payroll run per month.
 - Authorized proprietors have full payroll access; senior staff need the new `MANAGE_PAYROLL` permission and are restricted to their assigned branch. Employees can view only their own finalized or paid payslips.
+- Proprietors can review and download finalized or paid payslips for employees in their office, with branch and month filters. A proprietor is excluded from compensation setup, payroll runs, and personal payslips.
+- Employee and proprietor payslip views include a direct PDF download; employees can download only their own payslips.
 - Payroll managers maintain a monthly base amount and recurring earning/deduction lines. Draft runs snapshot these values and allow manual one-off earning/deduction adjustments. Finalizing locks the run and publishes payslips; marking a run paid only records its status and does not transfer funds.
 - Payroll does not prorate by attendance or calculate income tax, provident fund, ESI, professional tax, or other statutory contributions. Verify applicable Indian central/state rules and enter reviewed amounts manually. This module is a recordkeeping feature, not a compliance calculator.
 - Apply the Phase 9 migration to the intended database with `cd server`, `npm run prisma:generate`, and `npm run prisma:deploy`. Do not apply it to a Neon database until its connection target is confirmed.

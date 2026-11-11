@@ -1,8 +1,9 @@
 import { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { prisma } from '../config/prisma.js';
-import { requireAuth, requirePermission } from '../middleware/auth.js';
+import { requireAuth, requirePermission, requireRole } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../utils/http.js';
+import { createPayslipPdf } from '../utils/payslipPdf.js';
 
 const router = Router();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -136,6 +137,57 @@ async function getVisibleRun(user, runId) {
   return run;
 }
 
+async function findOwnerPayslip(officeId, entryId) {
+  return prisma.payrollEntry.findFirst({
+    where: {
+      id: entryId,
+      user: { officeId, role: { not: 'PROPRIETOR' } },
+      payrollRun: { officeId, status: { in: ['FINALIZED', 'PAID'] } },
+    },
+    include: {
+      items: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] },
+      user: { select: { id: true, firstName: true, lastName: true, email: true, employeeCode: true } },
+      payrollRun: { include: { branch: { select: { id: true, code: true, name: true } } } },
+    },
+  });
+}
+
+function serializeOwnerPayslip(entry) {
+  return {
+    ...serializeEntry(entry),
+    employee: {
+      id: entry.user.id,
+      firstName: entry.user.firstName,
+      lastName: entry.user.lastName,
+      name: `${entry.user.firstName} ${entry.user.lastName}`.trim(),
+      email: entry.user.email,
+      employeeCode: entry.user.employeeCode,
+    },
+    periodStart: entry.payrollRun.periodStart.toISOString().slice(0, 10),
+    periodEnd: entry.payrollRun.periodEnd.toISOString().slice(0, 10),
+    status: entry.payrollRun.status,
+    paidAt: entry.payrollRun.paidAt?.toISOString() ?? null,
+    branch: entry.payrollRun.branch,
+  };
+}
+
+function sendPayslipPdf(res, entry) {
+  const pdf = createPayslipPdf({
+    ...entry,
+    periodStart: entry.payrollRun.periodStart,
+    periodEnd: entry.payrollRun.periodEnd,
+    status: entry.payrollRun.status,
+    branch: entry.payrollRun.branch,
+    employee: entry.user,
+  });
+  const employeeSlug = `${entry.user.firstName}-${entry.user.lastName}`.normalize('NFKD').replace(/[^a-zA-Z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'employee';
+  const period = entry.payrollRun.periodStart.toISOString().slice(0, 7);
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="worklance-payslip-${employeeSlug}-${period}.pdf"`);
+  res.send(pdf);
+}
+
 function profileInput(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Provide compensation details.');
   const invalid = Object.keys(body).filter((key) => !['monthlyBase', 'components'].includes(key));
@@ -169,6 +221,7 @@ function entryFromEmployee(employee) {
 }
 
 router.get('/me/slips', asyncHandler(async (req, res) => {
+  if (req.auth.user.role === 'PROPRIETOR') return res.json({ slips: [] });
   const entries = await prisma.payrollEntry.findMany({
     where: { userId: req.auth.user.id, payrollRun: { officeId: req.auth.user.officeId, status: { in: ['FINALIZED', 'PAID'] } } },
     include: { items: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }, payrollRun: { include: { branch: { select: { code: true, name: true } } } } },
@@ -187,6 +240,7 @@ router.get('/me/slips', asyncHandler(async (req, res) => {
 
 router.get('/me/slips/:entryId', asyncHandler(async (req, res) => {
   validId(req.params.entryId, 'Payslip id');
+  if (req.auth.user.role === 'PROPRIETOR') throw new HttpError(404, 'Payslip was not found.');
   const entry = await prisma.payrollEntry.findFirst({
     where: { id: req.params.entryId, userId: req.auth.user.id, payrollRun: { officeId: req.auth.user.officeId, status: { in: ['FINALIZED', 'PAID'] } } },
     include: { items: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }, payrollRun: { include: { branch: { select: { code: true, name: true } } } } },
@@ -203,10 +257,68 @@ router.get('/me/slips/:entryId', asyncHandler(async (req, res) => {
   } });
 }));
 
+router.get('/me/slips/:entryId/pdf', asyncHandler(async (req, res) => {
+  validId(req.params.entryId, 'Payslip id');
+  if (req.auth.user.role === 'PROPRIETOR') throw new HttpError(404, 'Payslip was not found.');
+  const entry = await prisma.payrollEntry.findFirst({
+    where: { id: req.params.entryId, userId: req.auth.user.id, payrollRun: { officeId: req.auth.user.officeId, status: { in: ['FINALIZED', 'PAID'] } } },
+    include: {
+      items: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] },
+      user: { select: { id: true, firstName: true, lastName: true, email: true, employeeCode: true } },
+      payrollRun: { include: { branch: { select: { id: true, code: true, name: true } } } },
+    },
+  });
+  if (!entry) throw new HttpError(404, 'Payslip was not found.');
+  sendPayslipPdf(res, entry);
+}));
+
+router.get('/admin/slips', requireRole('PROPRIETOR'), asyncHandler(async (req, res) => {
+  const branchId = req.query.branchId;
+  if (branchId) {
+    validId(branchId, 'Branch id');
+    const branch = await prisma.branch.findFirst({ where: { id: branchId, officeId: req.auth.user.officeId }, select: { id: true } });
+    if (!branch) throw new HttpError(404, 'Branch was not found.');
+  }
+  const period = req.query.period ? monthlyPeriod(req.query.period) : null;
+  const entries = await prisma.payrollEntry.findMany({
+    where: {
+      user: { officeId: req.auth.user.officeId, role: { not: 'PROPRIETOR' } },
+      payrollRun: {
+        officeId: req.auth.user.officeId,
+        status: { in: ['FINALIZED', 'PAID'] },
+        ...(branchId ? { branchId } : {}),
+        ...(period ?? {}),
+      },
+    },
+    include: {
+      user: { select: { id: true, firstName: true, lastName: true, email: true, employeeCode: true } },
+      payrollRun: { include: { branch: { select: { id: true, code: true, name: true } } } },
+    },
+    orderBy: [{ payrollRun: { periodStart: 'desc' } }, { employeeName: 'asc' }],
+  });
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ slips: entries.map(serializeOwnerPayslip) });
+}));
+
+router.get('/admin/slips/:entryId/pdf', requireRole('PROPRIETOR'), asyncHandler(async (req, res) => {
+  validId(req.params.entryId, 'Payslip id');
+  const entry = await findOwnerPayslip(req.auth.user.officeId, req.params.entryId);
+  if (!entry) throw new HttpError(404, 'Payslip was not found.');
+  sendPayslipPdf(res, entry);
+}));
+
+router.get('/admin/slips/:entryId', requireRole('PROPRIETOR'), asyncHandler(async (req, res) => {
+  validId(req.params.entryId, 'Payslip id');
+  const entry = await findOwnerPayslip(req.auth.user.officeId, req.params.entryId);
+  if (!entry) throw new HttpError(404, 'Payslip was not found.');
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ slip: serializeOwnerPayslip(entry) });
+}));
+
 router.get('/compensation', manager, asyncHandler(async (req, res) => {
   const branchId = req.query.branchId;
   if (branchId) validId(branchId, 'Branch id');
-  const where = { officeId: req.auth.user.officeId, accountStatus: 'ACTIVE' };
+  const where = { officeId: req.auth.user.officeId, accountStatus: 'ACTIVE', role: { not: 'PROPRIETOR' } };
   if (req.auth.user.role !== 'PROPRIETOR') where.branchId = req.auth.user.branchId;
   else if (branchId) where.branchId = branchId;
   const users = await prisma.user.findMany({
@@ -238,6 +350,7 @@ router.put('/compensation/:userId', manager, asyncHandler(async (req, res) => {
       id: req.params.userId,
       officeId: req.auth.user.officeId,
       accountStatus: 'ACTIVE',
+      role: { not: 'PROPRIETOR' },
       ...(req.auth.user.role === 'PROPRIETOR' ? {} : { branchId: req.auth.user.branchId }),
     },
     select: { id: true, branchId: true },
@@ -296,7 +409,7 @@ router.post('/runs', manager, asyncHandler(async (req, res) => {
   const { periodStart, periodEnd } = monthlyPeriod(req.body.period);
   const branchId = await ensureManagerBranch(req.auth.user, req.body.branchId);
   const employees = await prisma.user.findMany({
-    where: { officeId: req.auth.user.officeId, branchId, accountStatus: 'ACTIVE', payrollProfile: { isNot: null } },
+    where: { officeId: req.auth.user.officeId, branchId, accountStatus: 'ACTIVE', role: { not: 'PROPRIETOR' }, payrollProfile: { isNot: null } },
     include: { payrollProfile: { include: { components: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] } } } },
     orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
   });
@@ -339,7 +452,7 @@ router.post('/runs/:runId/entries', manager, asyncHandler(async (req, res) => {
     const locked = await tx.payrollRun.updateMany({ where: { id: run.id, status: 'DRAFT' }, data: { updatedAt: new Date() } });
     if (!locked.count) throw new HttpError(409, 'This payroll run is no longer a draft. Refresh and try again.');
     const employee = await tx.user.findFirst({
-      where: { id: req.body.userId, officeId: run.officeId, branchId: run.branchId, accountStatus: 'ACTIVE', payrollProfile: { isNot: null } },
+      where: { id: req.body.userId, officeId: run.officeId, branchId: run.branchId, accountStatus: 'ACTIVE', role: { not: 'PROPRIETOR' }, payrollProfile: { isNot: null } },
       include: { payrollProfile: { include: { components: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] } } } },
     });
     if (!employee) throw new HttpError(404, 'Active employee with saved compensation was not found in this branch.');
