@@ -291,6 +291,7 @@ router.get('/admin/slips', requireRole('PROPRIETOR'), asyncHandler(async (req, r
       },
     },
     include: {
+      items: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] },
       user: { select: { id: true, firstName: true, lastName: true, email: true, employeeCode: true } },
       payrollRun: { include: { branch: { select: { id: true, code: true, name: true } } } },
     },
