@@ -8,6 +8,7 @@ const permissionLabels = {
   REVIEW_LEAVE: 'Review time off',
   MANAGE_OFFICE_SETTINGS: 'Manage office settings',
   VIEW_REPORTS: 'View reports',
+  MANAGE_PAYROLL: 'Manage payroll and payslips',
 };
 
 const cardClass = 'rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-white/10 dark:bg-[#0b0d0c] sm:p-6';

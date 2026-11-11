@@ -1,0 +1,240 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { BadgeIndianRupee, Check, ChevronLeft, CircleHelp, FileText, LoaderCircle, Plus, Printer, RefreshCw, Save, Trash2, WalletCards } from 'lucide-react';
+import { branchApi } from '../services/branches.js';
+import { payrollApi } from '../services/payroll.js';
+
+const cardClass = 'rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-white/10 dark:bg-[#0b0d0c]';
+const fieldClass = 'h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-forest-500 focus:ring-4 focus:ring-forest-500/10 dark:border-white/10 dark:bg-[#090a0a] dark:text-white dark:focus:border-forest-300';
+const buttonClass = 'inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-forest-900 px-3.5 text-xs font-semibold text-white transition hover:bg-forest-950 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-forest-300 dark:text-[#10221f] dark:hover:bg-forest-200';
+const secondaryClass = 'inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/[0.06]';
+const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function money(value) { return currency.format(Number(value || 0)); }
+function periodLabel(date) { return new Date(`${date}T00:00:00.000Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }); }
+function currentPeriod() { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`; }
+function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character])); }
+
+function printSlip(slip, user) {
+  const printWindow = window.open('', '_blank', 'width=800,height=900');
+  if (!printWindow) return;
+  printWindow.opener = null;
+  const rows = slip.items.map((item) => `<tr><td>${escapeHtml(item.name)}</td><td>${escapeHtml(item.kind === 'EARNING' ? 'Earning' : 'Deduction')}</td><td class="amount">${escapeHtml(money(item.amount))}</td></tr>`).join('');
+  printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Payslip · ${escapeHtml(periodLabel(slip.periodStart))}</title><style>body{font:14px Arial,sans-serif;color:#14201b;margin:48px auto;max-width:760px;padding:0 28px}header{border-bottom:2px solid #21543d;padding-bottom:20px;margin-bottom:26px}h1{font-size:26px;margin:0 0 7px}p{color:#58665e;margin:5px 0}.meta{display:grid;grid-template-columns:1fr 1fr;gap:8px 28px;margin:25px 0}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:12px 9px;border-bottom:1px solid #dce4df}th{background:#f2f6f3;font-size:11px;text-transform:uppercase;letter-spacing:.07em}.amount{text-align:right;white-space:nowrap}.totals{margin:24px 0 0 auto;width:min(100%,340px)}.totals div{display:flex;justify-content:space-between;padding:7px 0}.net{font-weight:bold;font-size:17px;border-top:2px solid #21543d;margin-top:8px;padding-top:14px!important}.note{margin-top:34px;font-size:11px;color:#64736a}@media print{body{margin:0 auto;padding:0 10px}}</style></head><body><header><h1>Worklance · Payslip</h1><p>${escapeHtml(periodLabel(slip.periodStart))} · ${escapeHtml(slip.branch?.name || 'Office')}</p></header><section class="meta"><div><strong>Employee</strong><p>${escapeHtml(user.firstName)} ${escapeHtml(user.lastName)}</p></div><div><strong>Employee code</strong><p>${escapeHtml(user.employeeCode || '—')}</p></div><div><strong>Pay period</strong><p>${escapeHtml(slip.periodStart)} to ${escapeHtml(slip.periodEnd)}</p></div><div><strong>Status</strong><p>${escapeHtml(slip.status === 'PAID' ? 'Paid' : 'Finalized')}</p></div></section><table><thead><tr><th>Pay component</th><th>Type</th><th class="amount">Amount (INR)</th></tr></thead><tbody>${rows}</tbody></table><section class="totals"><div><span>Gross earnings</span><strong>${escapeHtml(money(slip.grossEarnings))}</strong></div><div><span>Total deductions</span><strong>${escapeHtml(money(slip.totalDeductions))}</strong></div><div class="net"><span>Net pay</span><span>${escapeHtml(money(slip.netPay))}</span></div></section><p class="note">This payslip is generated from the payroll records maintained in Worklance. Statutory calculations and tax withholding must be verified separately.</p><script>window.onload=()=>window.print()</script></body></html>`);
+  printWindow.document.close();
+}
+
+function StatusPill({ status }) {
+  const style = status === 'PAID' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-300/10 dark:text-emerald-200' : status === 'FINALIZED' ? 'bg-blue-50 text-blue-700 dark:bg-blue-300/10 dark:text-blue-200' : 'bg-amber-50 text-amber-700 dark:bg-amber-300/10 dark:text-amber-200';
+  return <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${style}`}>{status === 'PAID' ? 'Paid' : status === 'FINALIZED' ? 'Finalized' : 'Draft'}</span>;
+}
+
+function PayslipView({ slip, user, onBack }) {
+  return <section className={`${cardClass} mx-auto max-w-3xl p-5 sm:p-7`}>
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-5 dark:border-white/[0.08]"><div className="flex items-center gap-3"><button type="button" onClick={onBack} className={secondaryClass}><ChevronLeft size={15} />Payslips</button><div><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-forest-800 dark:text-forest-300">{slip.branch?.name || 'Worklance'}</p><h3 className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">{periodLabel(slip.periodStart)}</h3></div></div><button type="button" onClick={() => printSlip(slip, user)} className={buttonClass}><Printer size={15} />Print payslip</button></div>
+    <div className="grid gap-4 py-5 text-xs sm:grid-cols-2"><div><p className="text-slate-500 dark:text-slate-400">Employee</p><p className="mt-1 font-semibold text-slate-900 dark:text-white">{user.firstName} {user.lastName}</p></div><div><p className="text-slate-500 dark:text-slate-400">Employee code</p><p className="mt-1 font-semibold text-slate-900 dark:text-white">{user.employeeCode || '—'}</p></div><div><p className="text-slate-500 dark:text-slate-400">Period</p><p className="mt-1 font-semibold text-slate-900 dark:text-white">{slip.periodStart} to {slip.periodEnd}</p></div><div><p className="text-slate-500 dark:text-slate-400">Status</p><div className="mt-1"><StatusPill status={slip.status} /></div></div></div>
+    <div className="overflow-x-auto"><table className="w-full min-w-[420px] text-left text-xs"><thead className="text-[9px] uppercase tracking-wide text-slate-400"><tr><th className="py-3">Pay component</th><th className="py-3">Type</th><th className="py-3 text-right">Amount</th></tr></thead><tbody>{slip.items.map((item) => <tr key={item.id} className="border-t border-slate-100 dark:border-white/[0.08]"><td className="py-3 font-medium text-slate-800 dark:text-slate-200">{item.name}</td><td className="py-3 text-slate-500 dark:text-slate-400">{item.kind === 'EARNING' ? 'Earning' : 'Deduction'}</td><td className="py-3 text-right font-medium text-slate-800 dark:text-slate-200">{money(item.amount)}</td></tr>)}</tbody></table></div>
+    <div className="ml-auto mt-5 max-w-sm space-y-2 border-t border-slate-100 pt-4 text-xs dark:border-white/[0.08]"><div className="flex justify-between text-slate-500 dark:text-slate-400"><span>Gross earnings</span><span>{money(slip.grossEarnings)}</span></div><div className="flex justify-between text-slate-500 dark:text-slate-400"><span>Total deductions</span><span>{money(slip.totalDeductions)}</span></div><div className="flex justify-between border-t border-slate-100 pt-3 text-sm font-bold text-slate-950 dark:border-white/[0.08] dark:text-white"><span>Net pay</span><span>{money(slip.netPay)}</span></div></div>
+    <p className="mt-6 rounded-xl bg-slate-50 p-3 text-[10px] leading-5 text-slate-500 dark:bg-white/[0.035] dark:text-slate-400">Payroll figures are based on the records entered for this period. Applicable tax and statutory calculations should be checked separately.</p>
+  </section>;
+}
+
+export default function PayrollPanel({ user }) {
+  const canManage = user.role === 'PROPRIETOR' || user.permissions?.includes('MANAGE_PAYROLL');
+  const [tab, setTab] = useState(canManage ? 'runs' : 'slips');
+  const [branches, setBranches] = useState([]);
+  const [branchId, setBranchId] = useState(user.branch?.id ?? '');
+  const [employees, setEmployees] = useState([]);
+  const [runs, setRuns] = useState([]);
+  const [slips, setSlips] = useState([]);
+  const [selectedSlip, setSelectedSlip] = useState(null);
+  const [selectedRun, setSelectedRun] = useState(null);
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
+  const [profile, setProfile] = useState({ monthlyBase: '', components: [] });
+  const [period, setPeriod] = useState(currentPeriod);
+  const [adjustmentEntryId, setAdjustmentEntryId] = useState('');
+  const [adjustment, setAdjustment] = useState({ kind: 'EARNING', name: '', amount: '' });
+  const [candidateEmployeeId, setCandidateEmployeeId] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const loadManagerData = useCallback(async (signal) => {
+    const [compensationResult, runResult] = await Promise.all([payrollApi.compensation(branchId, signal), payrollApi.runs(branchId, signal)]);
+    setEmployees(compensationResult.employees);
+    setRuns(runResult.runs);
+  }, [branchId]);
+
+  useEffect(() => {
+    if (!canManage) return undefined;
+    if (user.role !== 'PROPRIETOR') return undefined;
+    const controller = new AbortController();
+    branchApi.list(controller.signal).then(({ branches: items }) => {
+      const active = items.filter((branch) => branch.isActive);
+      setBranches(active);
+      setBranchId((current) => current || active.find((branch) => branch.isDefault)?.id || active[0]?.id || '');
+    }).catch((loadError) => { if (!controller.signal.aborted) setError(loadError.message); });
+    return () => controller.abort();
+  }, [canManage, user.role]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true); setError('');
+    const load = canManage
+      ? loadManagerData(controller.signal)
+      : payrollApi.slips(controller.signal).then(({ slips: items }) => setSlips(items));
+    load.catch((loadError) => { if (loadError.name !== 'AbortError') setError(loadError.message); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [canManage, loadManagerData, refreshKey]);
+
+  const selectedEmployee = useMemo(() => employees.find((item) => item.id === selectedEmployeeId), [employees, selectedEmployeeId]);
+  useEffect(() => {
+    setProfile(selectedEmployee?.compensation ? {
+      monthlyBase: selectedEmployee.compensation.monthlyBase,
+      components: selectedEmployee.compensation.components.map((component) => ({ ...component })),
+    } : { monthlyBase: '', components: [] });
+  }, [selectedEmployee]);
+
+  async function saveProfile(event) {
+    event.preventDefault(); setBusy('profile'); setError(''); setNotice('');
+    try {
+      await payrollApi.saveCompensation(selectedEmployeeId, profile);
+      await loadManagerData();
+      setNotice(`Compensation saved for ${selectedEmployee.firstName} ${selectedEmployee.lastName}.`);
+    } catch (saveError) { setError(saveError.message); }
+    finally { setBusy(''); }
+  }
+
+  async function createRun(event) {
+    event.preventDefault(); setBusy('create'); setError(''); setNotice('');
+    try {
+      const { run } = await payrollApi.createRun({ period, ...(branchId ? { branchId } : {}) });
+      setSelectedRun(run); setTab('runs'); await loadManagerData(); setNotice('Draft payroll run created. Review the entries before finalizing.');
+    } catch (createError) { setError(createError.message); }
+    finally { setBusy(''); }
+  }
+
+  async function openRun(runId) {
+    setBusy(`run:${runId}`); setError('');
+    try { const { run } = await payrollApi.run(runId); setSelectedRun(run); }
+    catch (loadError) { setError(loadError.message); }
+    finally { setBusy(''); }
+  }
+
+  async function addEmployeeToRun() {
+    if (!selectedRun || !candidateEmployeeId) return;
+    setBusy('add-employee'); setError(''); setNotice('');
+    try {
+      const { entry } = await payrollApi.addEmployee(selectedRun.id, candidateEmployeeId);
+      setSelectedRun((current) => ({ ...current, entries: [...current.entries, entry].sort((a, b) => a.employee.name.localeCompare(b.employee.name)) }));
+      setCandidateEmployeeId(''); await loadManagerData();
+      setNotice('Employee added to the draft using their saved compensation.');
+    } catch (addError) { setError(addError.message); }
+    finally { setBusy(''); }
+  }
+
+  async function removeEmployeeFromRun(entry) {
+    if (!selectedRun || !window.confirm(`Remove ${entry.employee.name} from this draft payroll run?`)) return;
+    setBusy(`employee:${entry.id}`); setError(''); setNotice('');
+    try {
+      await payrollApi.removeEmployee(selectedRun.id, entry.id);
+      setSelectedRun((current) => ({ ...current, entries: current.entries.filter((item) => item.id !== entry.id) }));
+      await loadManagerData(); setNotice(`${entry.employee.name} was removed from the draft run.`);
+    } catch (removeError) { setError(removeError.message); }
+    finally { setBusy(''); }
+  }
+
+  async function deleteDraftRun() {
+    if (!selectedRun || !window.confirm(`Delete the draft payroll run for ${periodLabel(selectedRun.periodStart)}? This permanently removes its draft entries.`)) return;
+    setBusy('delete-run'); setError(''); setNotice('');
+    try {
+      await payrollApi.deleteDraftRun(selectedRun.id); setSelectedRun(null); await loadManagerData();
+      setNotice('Draft payroll run deleted.');
+    } catch (deleteError) { setError(deleteError.message); }
+    finally { setBusy(''); }
+  }
+
+  async function addAdjustment(event, entryId) {
+    event.preventDefault(); if (!selectedRun) return;
+    setBusy(`adjust:${entryId}`); setError(''); setNotice('');
+    try {
+      const { entry } = await payrollApi.addAdjustment(selectedRun.id, entryId, adjustment);
+      setSelectedRun((current) => ({ ...current, entries: current.entries.map((item) => item.id === entryId ? entry : item) }));
+      setAdjustment({ kind: 'EARNING', name: '', amount: '' }); setAdjustmentEntryId('');
+      setNotice('Payroll adjustment added to the draft.');
+    } catch (saveError) { setError(saveError.message); }
+    finally { setBusy(''); }
+  }
+
+  async function removeAdjustment(entryId, itemId) {
+    if (!selectedRun) return;
+    setBusy(`remove:${itemId}`); setError('');
+    try {
+      const { entry } = await payrollApi.removeAdjustment(selectedRun.id, entryId, itemId);
+      setSelectedRun((current) => ({ ...current, entries: current.entries.map((item) => item.id === entryId ? entry : item) }));
+    } catch (removeError) { setError(removeError.message); }
+    finally { setBusy(''); }
+  }
+
+  async function changeRunStatus(action) {
+    if (!selectedRun) return;
+    const label = action === 'finalize' ? 'Finalize this payroll run? This locks the records and makes payslips available.' : 'Mark this run as paid? This only records the status; it does not transfer money.';
+    if (!window.confirm(label)) return;
+    setBusy(action); setError(''); setNotice('');
+    try {
+      const result = action === 'finalize' ? await payrollApi.finalize(selectedRun.id) : await payrollApi.markPaid(selectedRun.id);
+      setSelectedRun(result.run); await loadManagerData();
+      setNotice(action === 'finalize' ? 'Payroll finalized. Payslips are now available to employees.' : 'Payroll marked as paid. No payment was sent.');
+    } catch (statusError) { setError(statusError.message); }
+    finally { setBusy(''); }
+  }
+
+  function updateComponent(index, key, value) {
+    setProfile((current) => ({ ...current, components: current.components.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value } : item) }));
+  }
+
+  function addComponent() { setProfile((current) => ({ ...current, components: [...current.components, { kind: 'EARNING', name: '', amount: '' }] })); }
+  function removeComponent(index) { setProfile((current) => ({ ...current, components: current.components.filter((_, itemIndex) => itemIndex !== index) })); }
+
+  const activeBranches = branches.filter((branch) => branch.isActive);
+
+  return <div className="mx-auto max-w-[1280px] space-y-5">
+    <section className="relative overflow-hidden rounded-[22px] border border-forest-200/90 bg-gradient-to-r from-[#e8f1e5] via-[#faf8f1] to-[#f4e8dc] px-5 py-5 dark:border-white/10 dark:from-[#07100c] dark:via-[#080a09] dark:to-[#100a07] sm:px-7 sm:py-6"><div className="pointer-events-none absolute -right-12 -top-20 size-64 rounded-full border-[34px] border-white/35 dark:border-white/[0.025]" /><div className="relative flex flex-wrap items-end justify-between gap-4"><div><p className="text-[10px] font-bold uppercase tracking-[0.15em] text-forest-900 dark:text-forest-300">Phase 9 · Monthly payroll · INR</p><h2 className="mt-2 text-2xl font-semibold tracking-[-0.045em] text-slate-950 dark:text-white">Payroll, with a clear record</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">Maintain monthly pay details, review a draft run, then publish individual payslips.</p></div><span className="inline-flex items-center gap-2 rounded-xl border border-white/70 bg-white/70 px-3.5 py-2 text-[11px] font-semibold text-slate-700 dark:border-white/10 dark:bg-black/20 dark:text-slate-200"><BadgeIndianRupee size={15} /> Indian rupees</span></div></section>
+    <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap gap-2">{(canManage ? [['runs', 'Payroll runs'], ['compensation', 'Compensation'], ['slips', 'My payslips']] : [['slips', 'My payslips']]).map(([key, label]) => <button key={key} type="button" onClick={() => { setTab(key); setSelectedRun(null); setSelectedEmployeeId(''); setSelectedSlip(null); }} className={`h-9 rounded-xl px-3 text-xs font-semibold ${tab === key ? 'bg-forest-900 text-white dark:bg-forest-300 dark:text-[#10221f]' : 'border border-slate-200 text-slate-600 dark:border-white/10 dark:text-slate-300'}`}>{label}</button>)}</div><div className="flex items-center gap-2">{canManage && user.role === 'PROPRIETOR' && <select aria-label="Select branch" className={`${fieldClass} w-auto min-w-40`} value={branchId} onChange={(event) => { setBranchId(event.target.value); setSelectedRun(null); }}><option value="">Select branch</option>{activeBranches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select>}<button type="button" onClick={() => setRefreshKey((key) => key + 1)} disabled={loading} className={secondaryClass}><RefreshCw size={14} />Refresh</button></div></div>
+    {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-700 dark:border-rose-300/15 dark:bg-rose-300/[0.06] dark:text-rose-200">{error}</p>}
+    {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-800 dark:border-emerald-300/15 dark:bg-emerald-300/[0.06] dark:text-emerald-200">{notice}</p>}
+    <p className="flex items-start gap-2 rounded-xl border border-amber-200/80 bg-amber-50/75 px-4 py-3 text-[11px] leading-5 text-amber-900 dark:border-amber-300/15 dark:bg-amber-300/[0.045] dark:text-amber-100"><CircleHelp size={15} className="mt-0.5 shrink-0" />This records monthly pay in INR only. It does not calculate or validate income tax, provident fund, ESI, professional tax, or other statutory requirements; verify applicable rules and amounts separately. Marking a run paid does not transfer money.</p>
+    {loading ? <section className={`${cardClass} flex items-center justify-center gap-2 py-16 text-sm text-slate-500 dark:text-slate-400`}><LoaderCircle size={16} className="animate-spin" />Loading payroll…</section> : null}
+
+    {!loading && tab === 'slips' && !selectedSlip && <section className={`${cardClass} overflow-hidden`}><div className="border-b border-slate-100 px-5 py-4 dark:border-white/[0.08]"><h3 className="text-sm font-semibold text-slate-900 dark:text-white">My payslips</h3><p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">Finalized runs appear here. Drafts are private to payroll managers.</p></div>{slips.length ? <div className="divide-y divide-slate-100 dark:divide-white/[0.08]">{slips.map((slip) => <button key={slip.id} type="button" onClick={() => setSelectedSlip(slip)} className="flex w-full flex-wrap items-center justify-between gap-3 px-5 py-4 text-left transition hover:bg-slate-50 dark:hover:bg-white/[0.025]"><span className="flex items-center gap-3"><span className="grid size-9 place-items-center rounded-xl bg-forest-50 text-forest-900 dark:bg-forest-300/10 dark:text-forest-300"><FileText size={16} /></span><span><span className="block text-xs font-semibold text-slate-900 dark:text-white">{periodLabel(slip.periodStart)}</span><span className="mt-1 block text-[10px] text-slate-500 dark:text-slate-400">{slip.branch?.name ?? 'Worklance'} · {slip.periodStart} – {slip.periodEnd}</span></span></span><span className="flex items-center gap-3"><span className="text-xs font-semibold text-slate-900 dark:text-white">{money(slip.netPay)}</span><StatusPill status={slip.status} /></span></button>)}</div> : <div className="py-16 text-center"><WalletCards size={24} className="mx-auto text-slate-300 dark:text-slate-600" /><p className="mt-3 text-xs font-medium text-slate-700 dark:text-slate-300">No payslips have been published yet.</p><p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">Your payroll manager can publish a finalized monthly run.</p></div>}</section>}
+    {!loading && tab === 'slips' && selectedSlip && <PayslipView slip={selectedSlip} user={user} onBack={() => setSelectedSlip(null)} />}
+
+    {!loading && tab === 'compensation' && canManage && <div className="grid gap-5 xl:grid-cols-[minmax(300px,0.8fr)_minmax(0,1.2fr)]"><section className={`${cardClass} overflow-hidden`}><div className="border-b border-slate-100 px-5 py-4 dark:border-white/[0.08]"><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Active employees</h3><p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">Compensation is visible only to authorized payroll managers.</p></div>{employees.length ? <div className="max-h-[620px] divide-y divide-slate-100 overflow-y-auto dark:divide-white/[0.08]">{employees.map((employee) => <button key={employee.id} type="button" onClick={() => setSelectedEmployeeId(employee.id)} className={`flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left hover:bg-slate-50 dark:hover:bg-white/[0.025] ${selectedEmployeeId === employee.id ? 'bg-forest-50/80 dark:bg-forest-300/[0.06]' : ''}`}><span><span className="block text-xs font-semibold text-slate-900 dark:text-white">{employee.firstName} {employee.lastName}</span><span className="mt-1 block text-[10px] text-slate-500 dark:text-slate-400">{employee.employeeCode || employee.email} · {employee.branch?.name ?? 'No branch'}</span></span><span className="text-right text-[10px] font-semibold text-slate-700 dark:text-slate-300">{employee.compensation ? money(employee.compensation.monthlyBase) : 'Not set'}</span></button>)}</div> : <p className="p-6 text-xs text-slate-500 dark:text-slate-400">No active employees found for this branch.</p>}</section>
+      <section className={`${cardClass} p-5 sm:p-6`}>{selectedEmployee ? <form onSubmit={saveProfile} className="space-y-5"><div><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-forest-800 dark:text-forest-300">Monthly compensation</p><h3 className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">{selectedEmployee.firstName} {selectedEmployee.lastName}</h3><p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">Monthly fixed amount; no attendance-based proration is applied.</p></div><label className="grid gap-1.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300">BASE MONTHLY SALARY (INR)<input required min="0.01" step="0.01" inputMode="decimal" className={fieldClass} value={profile.monthlyBase} onChange={(event) => setProfile((current) => ({ ...current, monthlyBase: event.target.value }))} placeholder="e.g. 35000.00" /></label><div className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="text-xs font-semibold text-slate-900 dark:text-white">Recurring components</h4><p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">Enter recurring earnings or deductions manually.</p></div><button type="button" onClick={addComponent} className={secondaryClass}><Plus size={14} />Add component</button></div>{profile.components.map((component, index) => <div key={`${selectedEmployee.id}-${index}`} className="grid gap-2 rounded-xl border border-slate-100 p-3 dark:border-white/[0.08] sm:grid-cols-[minmax(90px,0.7fr)_minmax(100px,1.3fr)_minmax(105px,0.8fr)_36px]"><select aria-label="Component type" className={fieldClass} value={component.kind} onChange={(event) => updateComponent(index, 'kind', event.target.value)}><option value="EARNING">Earning</option><option value="DEDUCTION">Deduction</option></select><input aria-label="Component name" required maxLength="80" className={fieldClass} value={component.name} onChange={(event) => updateComponent(index, 'name', event.target.value)} placeholder="e.g. Housing allowance" /><input aria-label="Component amount in INR" required min="0.01" step="0.01" inputMode="decimal" className={fieldClass} value={component.amount} onChange={(event) => updateComponent(index, 'amount', event.target.value)} placeholder="Amount (INR)" /><button type="button" aria-label="Remove component" onClick={() => removeComponent(index)} className="grid size-9 place-items-center rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-300/10 dark:hover:text-rose-200"><Trash2 size={15} /></button></div>)}</div><button type="submit" disabled={Boolean(busy)} className={buttonClass}>{busy === 'profile' ? <LoaderCircle size={15} className="animate-spin" /> : <Save size={15} />}Save compensation</button></form> : <div className="flex min-h-64 flex-col items-center justify-center text-center"><BadgeIndianRupee size={25} className="text-slate-300 dark:text-slate-600" /><p className="mt-3 text-xs font-semibold text-slate-700 dark:text-slate-300">Select an employee to manage monthly pay</p><p className="mt-1 max-w-sm text-[10px] leading-5 text-slate-500 dark:text-slate-400">Each pay profile is private to authorized payroll managers and is copied into future draft runs.</p></div>}</section></div>}
+
+    {!loading && tab === 'runs' && canManage && !selectedRun && <div className="space-y-5"><form onSubmit={createRun} className={`${cardClass} flex flex-wrap items-end justify-between gap-4 p-4 sm:p-5`}><div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Create monthly run</h3><p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">Creates a draft snapshot for active employees with compensation set.</p></div><div className="flex flex-wrap items-end gap-3"><label className="grid gap-1.5 text-[9px] font-bold tracking-wide text-slate-500 dark:text-slate-400">PAY PERIOD<input className={fieldClass} type="month" required value={period} onChange={(event) => setPeriod(event.target.value)} /></label><button type="submit" disabled={Boolean(busy) || (user.role === 'PROPRIETOR' && !branchId)} className={buttonClass}>{busy === 'create' ? <LoaderCircle size={15} className="animate-spin" /> : <Plus size={15} />}Create draft run</button></div></form><section className={`${cardClass} overflow-hidden`}><div className="border-b border-slate-100 px-5 py-4 dark:border-white/[0.08]"><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Payroll history</h3><p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">Draft runs are private. Finalized slips are available to each employee.</p></div>{runs.length ? <div className="divide-y divide-slate-100 dark:divide-white/[0.08]">{runs.map((run) => <button key={run.id} type="button" onClick={() => openRun(run.id)} className="flex w-full flex-wrap items-center justify-between gap-3 px-5 py-4 text-left transition hover:bg-slate-50 dark:hover:bg-white/[0.025]"><span><span className="block text-xs font-semibold text-slate-900 dark:text-white">{periodLabel(run.periodStart)} · {run.branch.name}</span><span className="mt-1 block text-[10px] text-slate-500 dark:text-slate-400">{run.employeeCount} employees · INR</span></span><span className="flex items-center gap-3"><StatusPill status={run.status} />{busy === `run:${run.id}` && <LoaderCircle size={14} className="animate-spin" />}</span></button>)}</div> : <div className="py-14 text-center text-xs text-slate-500 dark:text-slate-400">No payroll runs for this branch yet.</div>}</section></div>}
+
+    {!loading && tab === 'runs' && canManage && selectedRun && <section className={`${cardClass} overflow-hidden`}><div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-white/[0.08]"><div className="flex items-center gap-3"><button type="button" onClick={() => setSelectedRun(null)} className={secondaryClass}><ChevronLeft size={15} />All runs</button><div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">{periodLabel(selectedRun.periodStart)} payroll · {selectedRun.branch.name}</h3><p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">{selectedRun.entries.length} employees · amounts shown in INR</p></div></div><div className="flex flex-wrap items-center gap-2"><StatusPill status={selectedRun.status} />{selectedRun.status === 'DRAFT' && <><button type="button" onClick={deleteDraftRun} disabled={Boolean(busy)} className={secondaryClass}><Trash2 size={14} />Delete draft</button><button type="button" onClick={() => changeRunStatus('finalize')} disabled={Boolean(busy)} className={buttonClass}>{busy === 'finalize' ? <LoaderCircle size={15} className="animate-spin" /> : <Check size={15} />}Finalize run</button></>}{selectedRun.status === 'FINALIZED' && <button type="button" onClick={() => changeRunStatus('mark-paid')} disabled={Boolean(busy)} className={buttonClass}>{busy === 'mark-paid' ? <LoaderCircle size={15} className="animate-spin" /> : <Check size={15} />}Mark as paid</button>}</div></div>
+      {selectedRun.status === 'DRAFT' && (() => { const candidates = employees.filter((employee) => employee.branch?.id === selectedRun.branch.id && employee.compensation && !selectedRun.entries.some((entry) => entry.employee.id === employee.id)); return candidates.length ? <div className="flex flex-wrap items-end gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-4 dark:border-white/[0.08] dark:bg-white/[0.02]"><label className="grid min-w-56 flex-1 gap-1.5 text-[9px] font-bold tracking-wide text-slate-500 dark:text-slate-400">ADD AN EMPLOYEE WITH SAVED COMPENSATION<select className={fieldClass} value={candidateEmployeeId} onChange={(event) => setCandidateEmployeeId(event.target.value)}><option value="">Choose employee</option>{candidates.map((employee) => <option key={employee.id} value={employee.id}>{employee.firstName} {employee.lastName} · {employee.employeeCode || employee.email}</option>)}</select></label><button type="button" onClick={addEmployeeToRun} disabled={!candidateEmployeeId || Boolean(busy)} className={buttonClass}>{busy === 'add-employee' ? <LoaderCircle size={14} className="animate-spin" /> : <Plus size={14} />}Add to draft</button></div> : null; })()}
+      {selectedRun.entries.length ? <div className="divide-y divide-slate-100 dark:divide-white/[0.08]">
+        {selectedRun.entries.map((entry) => <article key={entry.id} className="p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div><h4 className="text-xs font-semibold text-slate-900 dark:text-white">{entry.employee.name}</h4><p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">{entry.employee.employeeCode || 'Employee code unavailable'}</p></div>
+            <div className="text-right"><p className="text-[9px] uppercase tracking-wide text-slate-400">Net pay</p><p className="mt-1 text-sm font-bold text-slate-950 dark:text-white">{money(entry.netPay)}</p></div>
+          </div>
+          <div className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-100 px-3 dark:divide-white/[0.06] dark:border-white/[0.08]">
+            {entry.items.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-[10px]"><span className="text-slate-700 dark:text-slate-300">{item.name}<span className="ml-2 text-slate-400">{item.kind === 'EARNING' ? 'Earning' : 'Deduction'}{item.source === 'ADJUSTMENT' ? ' · one-off' : ''}</span></span><span className="flex items-center gap-2 font-medium text-slate-800 dark:text-slate-200">{money(item.amount)}{selectedRun.status === 'DRAFT' && item.source === 'ADJUSTMENT' && <button type="button" title="Remove adjustment" aria-label={`Remove ${item.name}`} disabled={Boolean(busy)} onClick={() => removeAdjustment(entry.id, item.id)} className="grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-300/10 dark:hover:text-rose-200"><Trash2 size={13} /></button>}</span></div>)}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-4 text-[10px] text-slate-500 dark:text-slate-400"><span>Gross {money(entry.grossEarnings)}</span><span>Deductions {money(entry.totalDeductions)}</span></div>
+          {selectedRun.status === 'DRAFT' && <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            {adjustmentEntryId === entry.id ? <form onSubmit={(event) => addAdjustment(event, entry.id)} className="grid flex-1 gap-2 sm:grid-cols-[110px_minmax(100px,1fr)_130px_auto_auto]"><select aria-label="Adjustment type" className={fieldClass} value={adjustment.kind} onChange={(event) => setAdjustment((current) => ({ ...current, kind: event.target.value }))}><option value="EARNING">Earning</option><option value="DEDUCTION">Deduction</option></select><input required maxLength="80" className={fieldClass} value={adjustment.name} onChange={(event) => setAdjustment((current) => ({ ...current, name: event.target.value }))} placeholder="Adjustment name" /><input required min="0.01" step="0.01" inputMode="decimal" className={fieldClass} value={adjustment.amount} onChange={(event) => setAdjustment((current) => ({ ...current, amount: event.target.value }))} placeholder="Amount (INR)" /><button type="submit" disabled={Boolean(busy)} className={buttonClass}>{busy === `adjust:${entry.id}` ? <LoaderCircle size={14} className="animate-spin" /> : <Check size={14} />}Add</button><button type="button" onClick={() => setAdjustmentEntryId('')} className={secondaryClass}>Cancel</button></form> : <button type="button" onClick={() => setAdjustmentEntryId(entry.id)} className={secondaryClass}><Plus size={14} />Add one-off adjustment</button>}
+            <button type="button" onClick={() => removeEmployeeFromRun(entry)} disabled={Boolean(busy)} className="inline-flex h-9 items-center gap-2 rounded-xl px-3 text-[10px] font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:text-rose-200 dark:hover:bg-rose-300/10">{busy === `employee:${entry.id}` ? <LoaderCircle size={13} className="animate-spin" /> : <Trash2 size={13} />}Remove employee</button>
+          </div>}
+        </article>)}
+      </div> : <div className="py-14 text-center text-xs text-slate-500 dark:text-slate-400">This draft currently has no employees. Add someone with saved compensation before finalizing.</div>}
+      {selectedRun.status === 'DRAFT' && <div className="border-t border-slate-100 bg-slate-50/70 px-5 py-3 text-[10px] text-slate-500 dark:border-white/[0.08] dark:bg-white/[0.02]">Review all line items and deductions before finalizing. Finalized runs cannot be edited.</div>}
+    </section>}
+  </div>;
+}

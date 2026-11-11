@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Sun,
   UsersRound,
+  WalletCards,
   X,
 } from 'lucide-react';
 import { getApiHealth } from './services/health.js';
@@ -29,6 +30,7 @@ import PeoplePanel from './components/PeoplePanel.jsx';
 import ProfilePanel from './components/ProfilePanel.jsx';
 import ReportsPanel from './components/ReportsPanel.jsx';
 import BranchesPanel from './components/BranchesPanel.jsx';
+import PayrollPanel from './components/PayrollPanel.jsx';
 import { useTheme } from './context/ThemeContext.jsx';
 
 const sections = [
@@ -39,6 +41,7 @@ const sections = [
       { id: 'people', label: 'People', icon: UsersRound },
       { id: 'attendance', label: 'Attendance', icon: Clock3 },
       { id: 'leave', label: 'Time off', icon: CalendarDays },
+      { id: 'payroll', label: 'Payroll', icon: WalletCards },
     ],
   },
   {
@@ -62,6 +65,7 @@ const pages = {
   settings: { title: 'Settings', eyebrow: 'Manage' },
   branches: { title: 'Branches', eyebrow: 'Manage' },
   profile: { title: 'My profile', eyebrow: 'Account' },
+  payroll: { title: 'Payroll', eyebrow: 'People operations' },
 };
 
 function Brand() {
@@ -303,6 +307,8 @@ export default function App() {
             ? <DashboardPanel user={auth.user} onNavigate={closeMobileNav} />
             : activePage === 'profile'
               ? <ProfilePanel user={auth.user} onUpdated={updateAuthenticatedUser} />
+              : activePage === 'payroll'
+                ? <PayrollPanel user={auth.user} />
               : activePage === 'attendance'
                 ? <AttendancePanel user={auth.user} />
                 : activePage === 'leave'

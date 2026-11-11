@@ -5,7 +5,7 @@ import { asyncHandler, HttpError } from '../utils/http.js';
 import { notifyUsers } from '../services/notifications.js';
 
 const router = Router();
-const PERMISSIONS = ['MANAGE_EMPLOYEES', 'REVIEW_ATTENDANCE', 'REVIEW_LEAVE', 'MANAGE_OFFICE_SETTINGS', 'VIEW_REPORTS'];
+const PERMISSIONS = ['MANAGE_EMPLOYEES', 'REVIEW_ATTENDANCE', 'REVIEW_LEAVE', 'MANAGE_OFFICE_SETTINGS', 'VIEW_REPORTS', 'MANAGE_PAYROLL'];
 
 router.use(requireAuth, requireRole('PROPRIETOR'));
 
