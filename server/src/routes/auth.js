@@ -98,6 +98,13 @@ router.post('/signup', signupLimiter, asyncHandler(async (req, res) => {
   const email = req.body.email.trim().toLowerCase();
   const phone = typeof req.body.phone === 'string' ? req.body.phone.trim() || null : null;
   const jobTitle = typeof req.body.jobTitle === 'string' ? req.body.jobTitle.trim() || null : null;
+  const gender = typeof req.body.gender === 'string' ? req.body.gender.trim() : '';
+  const dateOfBirthText = typeof req.body.dateOfBirth === 'string' ? req.body.dateOfBirth : '';
+  const dateOfBirth = /^\d{4}-\d{2}-\d{2}$/.test(dateOfBirthText) ? new Date(`${dateOfBirthText}T00:00:00.000Z`) : null;
+  const validGenders = ['WOMAN', 'MAN', 'NON_BINARY', 'SELF_DESCRIBED', 'PREFER_NOT_TO_SAY'];
+  if (!validGenders.includes(gender) || !dateOfBirth || Number.isNaN(dateOfBirth.getTime()) || dateOfBirth.toISOString().slice(0, 10) !== dateOfBirthText || dateOfBirth >= new Date(new Date().toISOString().slice(0, 10))) {
+    throw new HttpError(400, 'Provide a valid gender and date of birth in the past.');
+  }
   if (firstName.length > 80 || lastName.length > 80 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 320 || phone?.length > 32 || jobTitle?.length > 100) {
     throw new HttpError(400, 'Check your name, email, phone, and job title fields.');
   }
@@ -116,6 +123,8 @@ router.post('/signup', signupLimiter, asyncHandler(async (req, res) => {
           passwordHash: await hashPassword(req.body.password),
           firstName,
           lastName,
+          gender,
+          dateOfBirth,
           phone,
           jobTitle,
           role: 'EMPLOYEE',

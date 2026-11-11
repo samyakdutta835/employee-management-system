@@ -28,7 +28,7 @@ export const authApi = {
   setupProprietor: (details) => request('/api/auth/setup-proprietor', { method: 'POST', body: JSON.stringify(details) }),
   logout: () => request('/api/auth/logout', { method: 'POST', body: '{}' }),
   pendingAccounts: () => request('/api/approvals/pending-accounts'),
-  decideAccount: (id, decision) => request(`/api/approvals/accounts/${id}/decision`, { method: 'POST', body: JSON.stringify({ decision }) }),
+  decideAccount: (id, decision, details = {}) => request(`/api/approvals/accounts/${id}/decision`, { method: 'POST', body: JSON.stringify({ decision, ...details }) }),
   staffAccess: () => request('/api/approvals/staff'),
   updateStaffAccess: (id, access) => request(`/api/approvals/staff/${id}/access`, { method: 'PUT', body: JSON.stringify(access) }),
 };

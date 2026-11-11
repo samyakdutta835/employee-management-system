@@ -13,7 +13,7 @@ router.get('/pending-accounts', asyncHandler(async (req, res) => {
   const users = await prisma.user.findMany({
     where: { officeId: req.auth.user.officeId, accountStatus: 'PENDING' },
     orderBy: { createdAt: 'asc' },
-    select: { id: true, email: true, firstName: true, lastName: true, phone: true, jobTitle: true, createdAt: true, accountStatus: true },
+    select: { id: true, email: true, firstName: true, lastName: true, phone: true, jobTitle: true, gender: true, dateOfBirth: true, createdAt: true, accountStatus: true },
   });
   res.json({ users });
 }));
@@ -21,16 +21,35 @@ router.get('/pending-accounts', asyncHandler(async (req, res) => {
 router.post('/accounts/:id/decision', asyncHandler(async (req, res) => {
   const { decision } = req.body ?? {};
   if (!['approve', 'reject'].includes(decision)) throw new HttpError(400, 'Choose approve or reject.');
+  let monthlySalary;
+  let dutyStart;
+  let dutyEnd;
+  if (decision === 'approve') {
+    const salaryText = String(req.body.monthlySalary ?? '');
+    if (!/^\d{1,10}(\.\d{1,2})?$/.test(salaryText) || Number(salaryText) <= 0 || Number(salaryText) > 9999999999.99) throw new HttpError(400, 'Enter a valid monthly salary in INR.');
+    dutyStart = req.body.dutyStart;
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(dutyStart ?? '')) throw new HttpError(400, 'Choose a valid shift start time.');
+    const [hour, minute] = dutyStart.split(':').map(Number);
+    const endMinutes = (hour * 60 + minute + 600) % 1440;
+    dutyEnd = `${String(Math.floor(endMinutes / 60)).padStart(2, '0')}:${String(endMinutes % 60).padStart(2, '0')}`;
+    monthlySalary = salaryText;
+  }
   const result = await prisma.$transaction(async (tx) => {
+    const pending = await tx.user.findFirst({ where: { id: req.params.id, officeId: req.auth.user.officeId, accountStatus: 'PENDING', role: 'EMPLOYEE' }, select: { id: true, officeId: true, dateOfBirth: true } });
+    if (!pending) throw new HttpError(404, 'That pending account was not found or has already been reviewed.');
+    const retirementDate = pending.dateOfBirth ? new Date(pending.dateOfBirth) : null;
+    if (retirementDate) retirementDate.setUTCFullYear(retirementDate.getUTCFullYear() + 60);
     const updated = await tx.user.updateMany({
-      where: { id: req.params.id, officeId: req.auth.user.officeId, accountStatus: 'PENDING', role: 'EMPLOYEE' },
+      where: { id: pending.id, officeId: req.auth.user.officeId, accountStatus: 'PENDING', role: 'EMPLOYEE' },
       data: {
         accountStatus: decision === 'approve' ? 'ACTIVE' : 'REJECTED',
         approvedAt: decision === 'approve' ? new Date() : null,
         approvedById: req.auth.user.id,
+        ...(decision === 'approve' ? { retirementDate, dutyStart, dutyEnd } : {}),
       },
     });
     if (!updated.count) throw new HttpError(404, 'That pending account was not found or has already been reviewed.');
+    if (decision === 'approve') await tx.payrollProfile.create({ data: { officeId: pending.officeId, userId: pending.id, monthlyBase: monthlySalary, createdById: req.auth.user.id } });
     const account = await tx.user.findUnique({ where: { id: req.params.id }, select: { id: true, email: true, firstName: true, lastName: true, accountStatus: true } });
     await tx.auditLog.create({
       data: {

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { prisma } from '../config/prisma.js';
-import { requireAuth, requirePermission } from '../middleware/auth.js';
+import { requireAuth, requirePermission, requireRole } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../utils/http.js';
 
 const router = Router();
@@ -73,6 +73,7 @@ function officeSettingsInput(body) {
     if (!Array.isArray(body.workingDays) || !body.workingDays.length || body.workingDays.some((day) => !Number.isInteger(day) || day < 1 || day > 7) || new Set(body.workingDays).size !== body.workingDays.length) {
       throw new HttpError(400, 'Select at least one unique working day from Monday through Sunday.');
     }
+    if (body.workingDays.includes(4)) throw new HttpError(400, 'Thursday is the weekly office holiday and cannot be a scheduled workday.');
     data.workingDays = [...body.workingDays].sort((a, b) => a - b);
   }
   if (Object.hasOwn(body, 'workDayStart')) data.workDayStart = validateTime(body.workDayStart, 'Workday start');
@@ -243,7 +244,7 @@ router.get('/settings', asyncHandler(async (req, res) => {
   res.json({ settings: office, canManage: canManage(req.auth.user) });
 }));
 
-router.patch('/settings', requirePermission('MANAGE_OFFICE_SETTINGS'), asyncHandler(async (req, res) => {
+router.patch('/settings', requireRole('PROPRIETOR'), asyncHandler(async (req, res) => {
   const data = officeSettingsInput(req.body);
   const previous = await prisma.office.findUnique({ where: { id: req.auth.user.officeId }, select: Object.fromEntries(SETTINGS_FIELDS.map((field) => [field, true])) });
   if (!previous) throw new HttpError(404, 'The office settings were not found.');

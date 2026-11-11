@@ -46,7 +46,7 @@ function PendingNotice({ email, onBack }) {
 export default function AuthScreen({ setupAvailable, officeName, onAuthenticated }) {
   const [mode, setMode] = useState(setupAvailable ? 'setup' : 'login');
   const [pendingEmail, setPendingEmail] = useState('');
-  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', phone: '', jobTitle: '', password: '', setupToken: '' });
+  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', phone: '', jobTitle: '', gender: '', dateOfBirth: '', password: '', setupToken: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -85,6 +85,8 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
           email: form.email,
           phone: form.phone,
           jobTitle: form.jobTitle,
+          gender: form.gender,
+          dateOfBirth: form.dateOfBirth,
           password: form.password,
         });
         setPendingEmail(form.email.trim());
@@ -139,6 +141,7 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
               {isSetup && <Field label="Proprietor setup key" name="setupToken" type="password" autoComplete="off" value={form.setupToken} onChange={setField} required />}
               <Field label="Work email" name="email" type="email" autoComplete="email" maxLength={320} value={form.email} onChange={setField} required />
               {isSignup && <div className="grid gap-3 sm:grid-cols-2"><Field label="Job title (optional)" name="jobTitle" maxLength={100} value={form.jobTitle} onChange={setField} /><Field label="Phone (optional)" name="phone" type="tel" maxLength={32} autoComplete="tel" value={form.phone} onChange={setField} /></div>}
+              {isSignup && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">Gender<select className={`${inputClass} mt-1.5`} name="gender" value={form.gender} onChange={setField} required><option value="">Select gender</option><option value="WOMAN">Woman</option><option value="MAN">Man</option><option value="NON_BINARY">Non-binary</option><option value="SELF_DESCRIBED">Self-described</option><option value="PREFER_NOT_TO_SAY">Prefer not to say</option></select></label><Field label="Date of birth" name="dateOfBirth" type="date" max={new Date().toISOString().slice(0, 10)} value={form.dateOfBirth} onChange={setField} required /></div>}
               <PasswordField label="Password" id="auth-password" name="password" autoComplete={isSignup || isSetup ? 'new-password' : 'current-password'} minLength={8} maxLength={128} pattern={isSignup || isSetup ? newPasswordPattern : undefined} title={isSignup || isSetup ? 'Use at least 8 characters, including one uppercase letter and one special character.' : undefined} value={form.password} onChange={setField} required showPassword={showPassword} onToggle={() => setShowPassword((visible) => !visible)} />
               {(isSignup || isSetup) && <p className="-mt-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">Use at least 8 characters, including one uppercase letter and one special character. Your password is securely hashed before it is stored.</p>}
               {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs leading-5 text-rose-700 dark:border-rose-300/15 dark:bg-rose-300/[0.06] dark:text-rose-200">{error}</p>}

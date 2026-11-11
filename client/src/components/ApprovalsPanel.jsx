@@ -22,6 +22,8 @@ export default function ApprovalsPanel() {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [approving, setApproving] = useState(null);
+  const [approvalForm, setApprovalForm] = useState({ monthlySalary: '', dutyStart: '09:00' });
 
   async function load() {
     setLoading(true);
@@ -44,24 +46,31 @@ export default function ApprovalsPanel() {
 
   useEffect(() => { load(); }, []);
 
-  async function decide(id, decision) {
+  async function decide(id, decision, details = {}) {
     setBusy(id);
     setError('');
     setNotice('');
     try {
-      const { user: reviewedAccount } = await authApi.decideAccount(id, decision);
+      const { user: reviewedAccount } = await authApi.decideAccount(id, decision, details);
       setPending((current) => current.filter((account) => account.id !== id));
+      setApproving(null);
       if (decision === 'approve') {
         const staffAccount = { ...reviewedAccount, role: 'EMPLOYEE', permissionGrants: [] };
         setStaff((current) => [...current.filter((person) => person.id !== id), staffAccount]);
         setDrafts((current) => ({ ...current, [id]: { role: 'EMPLOYEE', permissions: [] } }));
       }
-      setNotice(decision === 'approve' ? 'Account approved. They can now sign in.' : 'Account request rejected.');
+      setNotice(decision === 'approve' ? `Account approved. Shift is ${approvalForm.dutyStart}–${addTenHours(approvalForm.dutyStart)} (10 hours); monthly salary and retirement date have been saved.` : 'Account request rejected.');
     } catch (actionError) {
       setError(actionError.message);
     } finally {
       setBusy('');
     }
+  }
+
+  function addTenHours(value) {
+    const [hours, minutes] = value.split(':').map(Number);
+    const end = (hours * 60 + minutes + 600) % 1440;
+    return `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
   }
 
   function updateDraft(id, updater) {
@@ -104,9 +113,10 @@ export default function ApprovalsPanel() {
           <div className="divide-y divide-slate-100 dark:divide-white/[0.07]">
             {pending.map((account) => <article key={account.id} className="flex flex-wrap items-center gap-3 py-4 first:pt-1 last:pb-1">
               <span className="grid size-10 shrink-0 place-items-center rounded-full bg-forest-50 text-xs font-bold text-forest-900 dark:bg-forest-300/10 dark:text-forest-200">{account.firstName[0]}{account.lastName[0]}</span>
-              <span className="min-w-[180px] flex-1"><span className="block text-sm font-semibold text-slate-900 dark:text-white">{account.firstName} {account.lastName}</span><span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">{account.email}{account.jobTitle ? ` · ${account.jobTitle}` : ''}</span></span>
+              <span className="min-w-[180px] flex-1"><span className="block text-sm font-semibold text-slate-900 dark:text-white">{account.firstName} {account.lastName}</span><span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">{account.email}{account.jobTitle ? ` · ${account.jobTitle}` : ''}</span><span className="mt-1 block text-[10px] text-slate-400">{account.gender?.replaceAll('_', ' ').toLowerCase()} · DOB {account.dateOfBirth?.slice(0, 10)}</span></span>
               <span className="mr-2 text-[10px] text-slate-400">{new Date(account.createdAt).toLocaleDateString()}</span>
-              <div className="flex gap-2"><button type="button" disabled={busy === account.id} onClick={() => decide(account.id, 'reject')} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/[0.05]"><X size={14} /> Reject</button><button type="button" disabled={busy === account.id} onClick={() => decide(account.id, 'approve')} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-forest-900 px-3 text-xs font-semibold text-white transition hover:bg-forest-950 disabled:opacity-50 dark:bg-forest-300 dark:text-[#10221f] dark:hover:bg-forest-200"><Check size={14} /> Approve</button></div>
+              <div className="flex gap-2"><button type="button" disabled={busy === account.id} onClick={() => decide(account.id, 'reject')} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/[0.05]"><X size={14} /> Reject</button><button type="button" disabled={busy === account.id} onClick={() => { setApproving(account); setApprovalForm({ monthlySalary: '', dutyStart: '09:00' }); }} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-forest-900 px-3 text-xs font-semibold text-white transition hover:bg-forest-950 disabled:opacity-50 dark:bg-forest-300 dark:text-[#10221f] dark:hover:bg-forest-200"><Check size={14} /> Approve</button></div>
+              {approving?.id === account.id && <form onSubmit={(event) => { event.preventDefault(); decide(account.id, 'approve', approvalForm); }} className="w-full rounded-xl border border-forest-200 p-4 dark:border-forest-300/20"><p className="text-xs font-semibold">Set monthly salary and 10-hour shift before approval</p><div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="text-[11px] font-semibold">Monthly salary (INR)<input className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-transparent px-3 text-sm dark:border-white/10" type="number" min="0.01" step="0.01" required value={approvalForm.monthlySalary} onChange={(e) => setApprovalForm((f) => ({ ...f, monthlySalary: e.target.value }))} /></label><label className="text-[11px] font-semibold">Shift start time<input className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-transparent px-3 text-sm dark:border-white/10" type="time" required value={approvalForm.dutyStart} onChange={(e) => setApprovalForm((f) => ({ ...f, dutyStart: e.target.value }))} /><span className="mt-1 block text-[10px] font-normal text-slate-500">10-hour shift ends at {addTenHours(approvalForm.dutyStart)}. Thursday is the weekly office holiday.</span></label></div><div className="mt-3 flex justify-end gap-2"><button type="button" onClick={() => setApproving(null)} className="rounded-lg border px-3 py-2 text-xs">Cancel</button><button disabled={busy === account.id} className="rounded-lg bg-forest-900 px-3 py-2 text-xs font-semibold text-white dark:bg-forest-300 dark:text-[#10221f]">Confirm approval</button></div></form>}
             </article>)}
           </div>}
       </section>

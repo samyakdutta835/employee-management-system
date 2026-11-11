@@ -11,7 +11,7 @@ function roleLabel(role) {
 
 export default function ProfilePanel({ user, onUpdated }) {
   const [employee, setEmployee] = useState(user);
-  const [draft, setDraft] = useState({ firstName: user.firstName ?? '', lastName: user.lastName ?? '', phone: user.phone ?? '' });
+  const [draft, setDraft] = useState({ firstName: user.firstName ?? '', lastName: user.lastName ?? '', phone: user.phone ?? '', jobTitle: user.jobTitle ?? '', gender: user.gender ?? '', dateOfBirth: user.dateOfBirth ?? '' });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -22,7 +22,7 @@ export default function ProfilePanel({ user, onUpdated }) {
     employeeApi.getSelf().then(({ employee: latest }) => {
       if (!mounted) return;
       setEmployee(latest);
-      setDraft({ firstName: latest.firstName ?? '', lastName: latest.lastName ?? '', phone: latest.phone ?? '' });
+      setDraft({ firstName: latest.firstName ?? '', lastName: latest.lastName ?? '', phone: latest.phone ?? '', jobTitle: latest.jobTitle ?? '', gender: latest.gender ?? '', dateOfBirth: latest.dateOfBirth ?? '' });
       onUpdated(latest);
     }).catch((loadError) => { if (mounted) setError(loadError.message); }).finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
@@ -36,7 +36,7 @@ export default function ProfilePanel({ user, onUpdated }) {
     try {
       const { employee: updated } = await employeeApi.updateSelf(draft);
       setEmployee(updated);
-      setDraft({ firstName: updated.firstName ?? '', lastName: updated.lastName ?? '', phone: updated.phone ?? '' });
+      setDraft({ firstName: updated.firstName ?? '', lastName: updated.lastName ?? '', phone: updated.phone ?? '', jobTitle: updated.jobTitle ?? '', gender: updated.gender ?? '', dateOfBirth: updated.dateOfBirth ?? '' });
       onUpdated(updated);
       setNotice('Your profile has been updated.');
     } catch (saveError) {
@@ -46,7 +46,7 @@ export default function ProfilePanel({ user, onUpdated }) {
     }
   }
 
-  const changed = draft.firstName !== (employee.firstName ?? '') || draft.lastName !== (employee.lastName ?? '') || draft.phone !== (employee.phone ?? '');
+  const changed = ['firstName', 'lastName', 'phone', 'jobTitle', 'gender', 'dateOfBirth'].some((field) => draft[field] !== (field === 'dateOfBirth' ? employee[field] ?? '' : employee[field] ?? ''));
   const initials = `${employee.firstName?.[0] ?? ''}${employee.lastName?.[0] ?? ''}`.toUpperCase();
 
   return (
@@ -58,10 +58,12 @@ export default function ProfilePanel({ user, onUpdated }) {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(260px,0.8fr)]">
         <section className={cardClass}>
-          <div className="mb-5 flex items-center gap-2 text-slate-900 dark:text-white"><CircleUserRound size={17} className="text-forest-800 dark:text-forest-300" /><div><h3 className="text-sm font-semibold">Personal details</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">You can update your name and phone number.</p></div></div>
+          <div className="mb-5 flex items-center gap-2 text-slate-900 dark:text-white"><CircleUserRound size={17} className="text-forest-800 dark:text-forest-300" /><div><h3 className="text-sm font-semibold">Personal details</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Update your contact and personal details. Your retirement date recalculates if you change your date of birth.</p></div></div>
           {loading ? <div className="flex items-center gap-2 py-8 text-sm text-slate-500"><LoaderCircle size={16} className="animate-spin" /> Loading profile…</div> : <form onSubmit={submit} className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs font-semibold text-slate-700 dark:text-slate-200">First name<input className={fieldClass} value={draft.firstName} onChange={(event) => setDraft((current) => ({ ...current, firstName: event.target.value }))} maxLength={80} required /></label><label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Last name<input className={fieldClass} value={draft.lastName} onChange={(event) => setDraft((current) => ({ ...current, lastName: event.target.value }))} maxLength={80} required /></label></div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">Phone<input className={fieldClass} type="tel" autoComplete="tel" value={draft.phone} onChange={(event) => setDraft((current) => ({ ...current, phone: event.target.value }))} maxLength={32} placeholder="Add a phone number" /></label>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">Job title<input className={fieldClass} value={draft.jobTitle} onChange={(event) => setDraft((current) => ({ ...current, jobTitle: event.target.value }))} maxLength={100} placeholder="Add your job title" /></label>
+            <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Gender<select className={fieldClass} value={draft.gender} onChange={(event) => setDraft((current) => ({ ...current, gender: event.target.value }))} required><option value="">Select gender</option><option value="WOMAN">Woman</option><option value="MAN">Man</option><option value="NON_BINARY">Non-binary</option><option value="SELF_DESCRIBED">Self-described</option><option value="PREFER_NOT_TO_SAY">Prefer not to say</option></select></label><label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Date of birth<input className={fieldClass} type="date" max={new Date().toISOString().slice(0, 10)} value={draft.dateOfBirth} onChange={(event) => setDraft((current) => ({ ...current, dateOfBirth: event.target.value }))} required /></label></div>
             <div className="flex justify-end border-t border-slate-100 pt-4 dark:border-white/[0.08]"><button type="submit" disabled={!changed || saving || loading} className="inline-flex h-10 items-center gap-2 rounded-xl bg-forest-900 px-4 text-xs font-semibold text-white transition hover:bg-forest-950 disabled:cursor-not-allowed disabled:opacity-45 dark:bg-forest-300 dark:text-[#10221f] dark:hover:bg-forest-200">{saving ? <LoaderCircle size={14} className="animate-spin" /> : <Check size={14} />} Save changes</button></div>
           </form>}
         </section>

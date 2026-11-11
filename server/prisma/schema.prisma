@@ -122,6 +122,11 @@ model User {
   passwordHash  String        @db.VarChar(255)
   firstName     String        @db.VarChar(80)
   lastName      String        @db.VarChar(80)
+  gender        String?       @db.VarChar(24)
+  dateOfBirth   DateTime?     @db.Date
+  retirementDate DateTime?    @db.Date
+  dutyStart     String?       @db.VarChar(5)
+  dutyEnd       String?       @db.VarChar(5)
   phone         String?       @db.VarChar(32)
   jobTitle      String?       @db.VarChar(100)
   employeeCode  String?       @unique @db.VarChar(32)

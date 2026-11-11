@@ -8,7 +8,7 @@ const router = Router();
 const ACCOUNT_STATUSES = ['PENDING', 'ACTIVE', 'REJECTED', 'SUSPENDED'];
 const USER_ROLES = ['PROPRIETOR', 'SENIOR_STAFF', 'EMPLOYEE'];
 const MANAGER_FIELDS = new Set(['firstName', 'lastName', 'phone', 'jobTitle', 'employeeCode']);
-const SELF_FIELDS = new Set(['firstName', 'lastName', 'phone']);
+const SELF_FIELDS = new Set(['firstName', 'lastName', 'phone', 'jobTitle', 'gender', 'dateOfBirth']);
 const EMPLOYEE_SELECT = {
   id: true,
   officeId: true,
@@ -16,6 +16,9 @@ const EMPLOYEE_SELECT = {
   email: true,
   firstName: true,
   lastName: true,
+  gender: true,
+  dateOfBirth: true,
+  retirementDate: true,
   phone: true,
   jobTitle: true,
   employeeCode: true,
@@ -44,6 +47,9 @@ function employeeView(user) {
     email: user.email,
     firstName: user.firstName,
     lastName: user.lastName,
+    gender: user.gender,
+    dateOfBirth: user.dateOfBirth?.toISOString().slice(0, 10) ?? null,
+    retirementDate: user.retirementDate?.toISOString().slice(0, 10) ?? null,
     phone: user.phone,
     jobTitle: user.jobTitle,
     employeeCode: user.employeeCode,
@@ -80,7 +86,14 @@ function getPatch(body, allowedFields) {
     if (typeof value !== 'string') throw new HttpError(400, `${key} must be text.`);
     const normalized = value.trim();
     if (['firstName', 'lastName'].includes(key) && !normalized) throw new HttpError(400, `${key} cannot be empty.`);
-    const limits = { firstName: 80, lastName: 80, phone: 32, jobTitle: 100, employeeCode: 32 };
+    if (key === 'gender' && !['WOMAN', 'MAN', 'NON_BINARY', 'SELF_DESCRIBED', 'PREFER_NOT_TO_SAY'].includes(normalized)) throw new HttpError(400, 'Choose a valid gender option.');
+    if (key === 'dateOfBirth') {
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(normalized) ? new Date(`${normalized}T00:00:00.000Z`) : null;
+      if (!date || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== normalized || date >= new Date(new Date().toISOString().slice(0, 10))) throw new HttpError(400, 'Enter a valid date of birth in the past.');
+      data.dateOfBirth = date;
+      continue;
+    }
+    const limits = { firstName: 80, lastName: 80, phone: 32, jobTitle: 100, employeeCode: 32, gender: 24 };
     if (normalized.length > limits[key]) throw new HttpError(400, `${key} is too long.`);
     data[key] = key === 'employeeCode' ? normalized.toUpperCase() || null : normalized || null;
   }
@@ -108,6 +121,11 @@ router.get('/me', asyncHandler(async (req, res) => {
 router.patch('/me', asyncHandler(async (req, res) => {
   const data = getPatch(req.body, SELF_FIELDS);
   const updated = await prisma.$transaction(async (tx) => {
+    if (data.dateOfBirth && req.auth.user.approvedAt) {
+      const retirementDate = new Date(data.dateOfBirth);
+      retirementDate.setUTCFullYear(retirementDate.getUTCFullYear() + 60);
+      data.retirementDate = retirementDate;
+    }
     const user = await tx.user.update({
       where: { id: req.auth.user.id },
       data,
