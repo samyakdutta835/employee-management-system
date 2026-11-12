@@ -89,7 +89,7 @@ function Sidebar({ activePage, onNavigate, onOpenProfile, mobileOpen, onClose, u
   return (
     <>
       {mobileOpen && <button className="fixed inset-0 z-40 bg-slate-950/45 backdrop-blur-[2px] lg:hidden" aria-label="Close navigation" onClick={onClose} />}
-      <aside className={`fixed inset-y-0 left-0 z-50 flex w-[268px] flex-col border-r border-slate-200/80 bg-white px-4 pb-4 pt-5 transition-transform dark:border-white/10 dark:bg-[#0b0d0c] lg:translate-x-0 ${mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}>
+      <aside className={`fixed inset-y-0 left-0 z-50 flex w-[min(268px,calc(100vw-1.5rem))] flex-col border-r border-slate-200/80 bg-white px-4 pb-4 pt-5 transition-transform dark:border-white/10 dark:bg-[#0b0d0c] lg:translate-x-0 ${mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}>
         <div className="flex items-center justify-between px-2">
           <Brand />
           <button className="grid size-9 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-white/[0.06] lg:hidden" onClick={onClose} aria-label="Close navigation">
@@ -187,8 +187,8 @@ function ApiStatus({ refreshKey, onRetry }) {
 function Header({ page, onOpenMenu, onOpenProfile, theme, onToggleTheme, refreshKey, onRetryApi, user }) {
   const initials = `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}`.toUpperCase();
   return (
-    <header className="sticky top-0 z-30 flex h-[70px] items-center justify-between border-b border-slate-200/80 bg-[#f6f4ed]/90 px-4 backdrop-blur-xl dark:border-white/10 dark:bg-[#000000]/90 sm:px-7 lg:px-9">
-      <div className="flex min-w-0 items-center gap-3">
+    <header className="sticky top-0 z-30 flex h-[70px] items-center justify-between gap-2 border-b border-slate-200/80 bg-[#f6f4ed]/90 px-3 backdrop-blur-xl dark:border-white/10 dark:bg-[#000000]/90 sm:px-7 lg:px-9">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         <button onClick={onOpenMenu} className="grid size-9 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-[#0b0d0c] dark:text-slate-300 lg:hidden" aria-label="Open navigation">
           <Menu size={18} />
         </button>
@@ -198,7 +198,7 @@ function Header({ page, onOpenMenu, onOpenProfile, theme, onToggleTheme, refresh
         <h1 className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{page.title}</h1>
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-3">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
         <ApiStatus refreshKey={refreshKey} onRetry={onRetryApi} />
         <NotificationBell />
         <span className="hidden h-6 w-px bg-slate-200 dark:bg-white/10 sm:block" />
@@ -293,9 +293,9 @@ export default function App() {
   return (
     <div className="app-shell min-h-screen text-slate-900 antialiased transition-colors dark:text-slate-100">
       <Sidebar activePage={activePage} onNavigate={closeMobileNav} onOpenProfile={navigateToProfile} mobileOpen={mobileOpen} onClose={closeMobileNav} user={auth.user} onSignOut={handleSignOut} />
-      <div className="min-h-screen lg:pl-[268px]">
+      <div className="min-h-screen min-w-0 lg:pl-[268px]">
         <Header page={page} onOpenMenu={() => setMobileOpen(true)} onOpenProfile={navigateToProfile} theme={theme} onToggleTheme={toggleTheme} refreshKey={apiRefreshKey} onRetryApi={() => setApiRefreshKey((key) => key + 1)} user={auth.user} />
-        <main className="px-4 pb-10 pt-5 sm:px-7 sm:pt-7 lg:px-9 lg:pt-8">
+        <main className="min-w-0 px-4 pb-10 pt-5 sm:px-7 sm:pt-7 lg:px-9 lg:pt-8">
           {activePage === 'overview' || !pages[activePage]
             ? <DashboardPanel user={auth.user} onNavigate={closeMobileNav} />
             : activePage === 'profile'

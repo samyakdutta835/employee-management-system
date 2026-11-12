@@ -109,7 +109,7 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
       : 'Sign in to continue to your Worklance workspace.';
 
   return (
-    <main className="app-shell grid min-h-screen place-items-center px-4 py-10 text-slate-900 antialiased dark:text-slate-100 sm:px-6">
+    <main className="app-shell auth-screen grid min-h-screen place-items-center px-4 py-10 text-slate-900 antialiased dark:text-slate-100 sm:px-6">
       <div className="grid w-full max-w-5xl overflow-hidden rounded-[28px] border border-slate-200/80 bg-white shadow-[0_20px_80px_rgba(15,23,42,0.08)] dark:border-white/10 dark:bg-[#0b0d0c] dark:shadow-[0_28px_100px_rgba(0,0,0,0.55)] md:grid-cols-[0.9fr_1.1fr]">
         <aside className="relative hidden overflow-hidden bg-[#0a0b0a] p-9 text-white md:flex md:flex-col md:justify-between lg:p-12">
           <div className="pointer-events-none absolute -right-24 -top-24 size-80 rounded-full border-[42px] border-white/[0.035]" />
@@ -128,6 +128,7 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
 
         <section className="p-6 sm:p-9 lg:p-12">
           <div className="mb-8 flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400 md:hidden"><span className="grid size-8 place-items-center rounded-xl bg-forest-800 text-white"><UsersRound size={16} /></span> worklance</div>
+          <div key={pendingEmail ? 'pending' : mode} className={`auth-mode-enter ${isSignup || pendingEmail ? 'auth-mode-enter-forward' : 'auth-mode-enter-back'}`}>
           {pendingEmail ? <PendingNotice email={pendingEmail} onBack={() => changeMode('login')} /> : <>
             <div className="mb-7">
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-forest-800 dark:text-forest-300">{isSetup ? 'First-time setup' : 'Secure workspace access'}</p>
@@ -150,6 +151,7 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
 
             {!isSetup && <div className="mt-6 border-t border-slate-100 pt-5 text-center text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">{isSignup ? 'Already approved?' : 'New to this workspace?'} <button type="button" onClick={() => changeMode(isSignup ? 'login' : 'signup')} className="font-semibold text-forest-900 hover:underline dark:text-forest-200">{isSignup ? 'Sign in' : 'Request an account'}</button></div>}
           </>}
+          </div>
         </section>
       </div>
     </main>
