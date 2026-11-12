@@ -25,7 +25,7 @@ function formatDate(value) {
 }
 
 function fileSlug(value) {
-  return String(value || 'worklance').normalize('NFKD').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'worklance';
+  return String(value || 'SCTC').normalize('NFKD').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'sctc';
 }
 
 function Field({ label, children }) {
@@ -193,7 +193,7 @@ export default function OfficeOperationsPanel({ user }) {
 
   function downloadHolidayCalendar() {
     downloadPrintablePdf({
-      title: `${settings?.name ?? 'Worklance'} - Office Holidays ${year}`,
+      title: `${settings?.name ?? 'SCTC'} - Office Holidays ${year}`,
       subtitle: 'Office holiday notice board',
       sections: holidays.map((holiday) => ({ heading: `${formatDate(holiday.date)}  |  ${holiday.name}`, body: holiday.description ? [holiday.description] : [] })),
       filename: `${fileSlug(settings?.name)}-holidays-${year}.pdf`,
@@ -203,14 +203,14 @@ export default function OfficeOperationsPanel({ user }) {
   function downloadAnnouncement(item) {
     downloadPrintablePdf({
       title: item.title,
-      subtitle: `${!item.publishedAt ? 'PRIVATE DRAFT · ' : ''}${settings?.name ?? 'Worklance'} office announcement${item.createdAt ? ` · ${formatDate(item.createdAt.slice(0, 10))}` : ''}`,
+      subtitle: `${!item.publishedAt ? 'PRIVATE DRAFT · ' : ''}${settings?.name ?? 'SCTC'} office announcement${item.createdAt ? ` · ${formatDate(item.createdAt.slice(0, 10))}` : ''}`,
       sections: [{ heading: 'Announcement', body: [item.body, ...(item.expiresOn ? [`Expires ${formatDate(item.expiresOn)}`] : []), ...(item.createdBy ? [`Announced by ${item.createdBy.firstName} ${item.createdBy.lastName}`] : [])] }],
       filename: `${fileSlug(item.title)}-announcement.pdf`,
     });
   }
 
   return <div className="mx-auto max-w-[1280px] space-y-5">
-    <section className="relative overflow-hidden rounded-[22px] border border-forest-200/90 bg-gradient-to-r from-[#e8f1e5] via-[#faf8f1] to-[#f4e8dc] px-5 py-5 dark:border-white/10 dark:from-[#07100c] dark:via-[#080a09] dark:to-[#100a07] sm:px-7 sm:py-6"><div className="pointer-events-none absolute -right-10 -top-24 size-64 rounded-full border-[34px] border-white/40 dark:border-white/[0.025]" /><div className="relative flex flex-wrap items-end justify-between gap-4"><div><p className="text-[10px] font-bold uppercase tracking-[0.15em] text-forest-900 dark:text-forest-300">Phase 7 · Office operations</p><h2 className="mt-2 text-2xl font-semibold tracking-[-0.045em] text-slate-950 dark:text-white">Make Worklance fit your office</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">Keep work rules, office closures, announcements, and shared policies current for everyone.</p></div><div className="rounded-xl border border-white/70 bg-white/70 px-4 py-2.5 dark:border-white/10 dark:bg-black/20"><p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Access</p><p className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-white">{canManage ? 'You can manage office operations' : 'Shared office information'}</p></div></div></section>
+    <section className="relative overflow-hidden rounded-[22px] border border-forest-200/90 bg-gradient-to-r from-[#e8f1e5] via-[#faf8f1] to-[#f4e8dc] px-5 py-5 dark:border-white/10 dark:from-[#07100c] dark:via-[#080a09] dark:to-[#100a07] sm:px-7 sm:py-6"><div className="pointer-events-none absolute -right-10 -top-24 size-64 rounded-full border-[34px] border-white/40 dark:border-white/[0.025]" /><div className="relative flex flex-wrap items-end justify-between gap-4"><div><p className="text-[10px] font-bold uppercase tracking-[0.15em] text-forest-900 dark:text-forest-300">Office operations</p><h2 className="mt-2 text-2xl font-semibold tracking-[-0.045em] text-slate-950 dark:text-white">Make SCTC fit your office</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">Keep work rules, office closures, announcements, and shared policies current for everyone.</p></div><div className="rounded-xl border border-white/70 bg-white/70 px-4 py-2.5 dark:border-white/10 dark:bg-black/20"><p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Access</p><p className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-white">{canManage ? 'You can manage office operations' : 'Shared office information'}</p></div></div></section>
     <div className="flex flex-wrap gap-2" role="tablist" aria-label="Office operations sections">{tabs.map(({ id, label, icon: Icon }) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); setError(''); setNotice(''); }} className={`inline-flex h-9 items-center gap-2 rounded-xl px-3 text-xs font-semibold transition ${tab === id ? 'bg-forest-900 text-white dark:bg-forest-300 dark:text-[#10221f]' : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b0d0c] dark:text-slate-300 dark:hover:bg-white/[0.05]'}`}><Icon size={14} />{label}</button>)}</div>
     {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-300/15 dark:bg-rose-300/[0.06] dark:text-rose-200">{error}</p>}
     {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-300/15 dark:bg-emerald-300/[0.06] dark:text-emerald-200">{notice}</p>}

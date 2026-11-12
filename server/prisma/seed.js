@@ -4,7 +4,7 @@ import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
 async function main() {
-  const officeName = process.env.OFFICE_NAME?.trim() || 'Worklance Main Office';
+  const officeName = process.env.OFFICE_NAME?.trim() || 'SCTC';
   const timeZone = process.env.OFFICE_TIME_ZONE?.trim() || 'Asia/Kolkata';
 
   const office = await prisma.office.upsert({
@@ -15,11 +15,11 @@ async function main() {
 
   await prisma.branch.upsert({
     where: { officeId_code: { officeId: office.id, code: 'MAIN' } },
-    update: { name: 'Main Branch', isActive: true },
-    create: { officeId: office.id, code: 'MAIN', name: 'Main Branch', isActive: true, isDefault: true },
+    update: { name: 'SCTC Bandel Branch', isActive: true, isDefault: true },
+    create: { officeId: office.id, code: 'MAIN', name: 'SCTC Bandel Branch', isActive: true, isDefault: true },
   });
 
-  console.info(`Seeded office: ${office.name} (${office.id}) and default branch MAIN`);
+  console.info(`Seeded office: ${office.name} (${office.id}) and default branch SCTC Bandel Branch`);
 }
 
 main()

@@ -7,7 +7,7 @@ import { branchScope } from '../utils/branchScope.js';
 const router = Router();
 const ACCOUNT_STATUSES = ['PENDING', 'ACTIVE', 'REJECTED', 'SUSPENDED'];
 const USER_ROLES = ['PROPRIETOR', 'SENIOR_STAFF', 'EMPLOYEE'];
-const MANAGER_FIELDS = new Set(['firstName', 'lastName', 'phone', 'jobTitle', 'employeeCode']);
+const MANAGER_FIELDS = new Set(['firstName', 'lastName', 'phone', 'jobTitle', 'employeeCode', 'dutyStart', 'dutyBreakStart']);
 const SELF_FIELDS = new Set(['firstName', 'lastName', 'phone', 'jobTitle', 'gender', 'dateOfBirth']);
 const EMPLOYEE_SELECT = {
   id: true,
@@ -19,6 +19,10 @@ const EMPLOYEE_SELECT = {
   gender: true,
   dateOfBirth: true,
   retirementDate: true,
+  dutyStart: true,
+  dutyEnd: true,
+  dutyBreakStart: true,
+  dutyBreakEnd: true,
   phone: true,
   jobTitle: true,
   employeeCode: true,
@@ -50,6 +54,10 @@ function employeeView(user) {
     gender: user.gender,
     dateOfBirth: user.dateOfBirth?.toISOString().slice(0, 10) ?? null,
     retirementDate: user.retirementDate?.toISOString().slice(0, 10) ?? null,
+    dutyStart: user.dutyStart,
+    dutyEnd: user.dutyEnd,
+    dutyBreakStart: user.dutyBreakStart,
+    dutyBreakEnd: user.dutyBreakEnd,
     phone: user.phone,
     jobTitle: user.jobTitle,
     employeeCode: user.employeeCode,
@@ -198,7 +206,29 @@ router.get('/:id', requirePermission('MANAGE_EMPLOYEES'), asyncHandler(async (re
 
 router.patch('/:id', requirePermission('MANAGE_EMPLOYEES'), asyncHandler(async (req, res) => {
   validateId(req.params.id);
+  const scheduleFields = ['dutyStart', 'dutyBreakStart'];
+  if (scheduleFields.some((field) => Object.hasOwn(req.body ?? {}, field)) && req.auth.user.role !== 'PROPRIETOR') throw new HttpError(403, 'Only the proprietor can change employee duty schedules.', 'FORBIDDEN');
   const data = getPatch(req.body, MANAGER_FIELDS);
+  if (scheduleFields.some((field) => Object.hasOwn(req.body ?? {}, field))) {
+    const start = req.body.dutyStart;
+    const breakStart = req.body.dutyBreakStart || null;
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(start ?? '')) throw new HttpError(400, 'Choose a valid shift start time.');
+    const startMinutes = Number(start.slice(0, 2)) * 60 + Number(start.slice(3));
+    if (startMinutes + (breakStart ? 720 : 600) > 1440) throw new HttpError(400, 'Duty schedules must finish before midnight.');
+    let endMinutes = startMinutes + 600;
+    let breakEnd = null;
+    if (breakStart) {
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(breakStart)) throw new HttpError(400, 'Choose a valid break start time.');
+      const breakMinutes = Number(breakStart.slice(0, 2)) * 60 + Number(breakStart.slice(3));
+      if (breakMinutes < startMinutes + 60 || breakMinutes + 120 > startMinutes + 720) throw new HttpError(400, 'The two-hour break must fall inside the 12-hour shift, with at least one duty hour before it.');
+      breakEnd = `${String(Math.floor((breakMinutes + 120) / 60)).padStart(2, '0')}:${String((breakMinutes + 120) % 60).padStart(2, '0')}`;
+      endMinutes += 120;
+    }
+    data.dutyStart = start;
+    data.dutyEnd = `${String(Math.floor(endMinutes / 60)).padStart(2, '0')}:${String(endMinutes % 60).padStart(2, '0')}`;
+    data.dutyBreakStart = breakStart;
+    data.dutyBreakEnd = breakEnd;
+  }
   const existing = await prisma.user.findFirst({
     where: { id: req.params.id, officeId: req.auth.user.officeId, ...branchScope(req.auth.user) },
     select: { id: true, role: true },

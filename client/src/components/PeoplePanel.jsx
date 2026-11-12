@@ -24,6 +24,8 @@ function EmployeeEditor({ employee, branches, canChangeStatus, currentUserId, on
     phone: employee.phone ?? '',
     jobTitle: employee.jobTitle ?? '',
     employeeCode: employee.employeeCode ?? '',
+    dutyStart: employee.dutyStart ?? '09:00',
+    dutyBreakStart: employee.dutyBreakStart ?? '',
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -44,7 +46,12 @@ function EmployeeEditor({ employee, branches, canChangeStatus, currentUserId, on
     setError('');
     setNotice('');
     try {
-      const { employee: updated } = await employeeApi.update(employee.id, draft);
+      const profile = { ...draft };
+      if (!canChangeStatus || employee.role === 'PROPRIETOR' || employee.accountStatus !== 'ACTIVE') {
+        delete profile.dutyStart;
+        delete profile.dutyBreakStart;
+      }
+      const { employee: updated } = await employeeApi.update(employee.id, profile);
       let saved = updated;
       if (canChangeStatus && branchId && branchId !== employee.branch?.id) {
         const result = await branchApi.assignEmployee(employee.id, branchId);
@@ -99,6 +106,7 @@ function EmployeeEditor({ employee, branches, canChangeStatus, currentUserId, on
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Phone<input className={fieldClass} name="phone" type="tel" value={draft.phone} onChange={change} maxLength={32} /></label>
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Job title<input className={fieldClass} name="jobTitle" value={draft.jobTitle} onChange={change} maxLength={100} /></label>
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-200 sm:col-span-2">Employee code<input className={fieldClass} name="employeeCode" value={draft.employeeCode} onChange={change} maxLength={32} placeholder="Optional" /></label>
+            {canChangeStatus && employee.role !== 'PROPRIETOR' && employee.accountStatus === 'ACTIVE' && <div className="rounded-xl border border-forest-200 p-4 dark:border-forest-300/20 sm:col-span-2"><p className="text-xs font-semibold text-slate-900 dark:text-white">Employee duty schedule</p><p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">Exactly 10 duty hours per scheduled workday. Add a two-hour break if this employee has a split shift.</p><div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Duty start<input className={fieldClass} name="dutyStart" type="time" value={draft.dutyStart} onChange={change} required /></label><label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Break starts (optional)<input className={fieldClass} name="dutyBreakStart" type="time" value={draft.dutyBreakStart} onChange={change} /><span className="mt-1 block text-[10px] font-normal text-slate-500">Leave blank for a continuous shift. A set break lasts two hours.</span></label></div></div>}
             {canChangeStatus && <label className="text-xs font-semibold text-slate-700 dark:text-slate-200 sm:col-span-2">Assigned branch<select className={fieldClass} value={branchId} onChange={(event) => setBranchId(event.target.value)}>{branches.filter((branch) => branch.isActive).map((branch) => <option key={branch.id} value={branch.id}>{branch.name} · {branch.code}</option>)}</select></label>}
           </div>
           {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700 dark:border-rose-300/15 dark:bg-rose-300/[0.06] dark:text-rose-200">{error}</p>}

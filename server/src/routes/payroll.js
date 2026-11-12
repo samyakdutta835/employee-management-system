@@ -25,11 +25,11 @@ function parseMoney(value, label, { allowZero = false } = {}) {
   return amount;
 }
 
-function parseComponents(value) {
+function parseComponents(value, monthlyBase) {
   if (!Array.isArray(value) || value.length > 20) throw new HttpError(400, 'Provide up to 20 recurring pay components.');
   const seen = new Set();
   return value.map((item, index) => {
-    if (!item || typeof item !== 'object' || Array.isArray(item) || Object.keys(item).some((key) => !['kind', 'name', 'amount'].includes(key))) {
+    if (!item || typeof item !== 'object' || Array.isArray(item) || Object.keys(item).some((key) => !['kind', 'name', 'amount', 'percentage'].includes(key))) {
       throw new HttpError(400, `Recurring component ${index + 1} is invalid.`);
     }
     if (!['EARNING', 'DEDUCTION'].includes(item.kind)) throw new HttpError(400, `Recurring component ${index + 1} must be an earning or deduction.`);
@@ -40,7 +40,12 @@ function parseComponents(value) {
     const key = `${item.kind}:${name.toLocaleLowerCase('en-IN')}`;
     if (seen.has(key)) throw new HttpError(400, 'Recurring component names must be unique within each type.');
     seen.add(key);
-    return { kind: item.kind, name, amount: parseMoney(item.amount, `${name} amount`), sortOrder: index };
+    const percentage = item.percentage == null || item.percentage === '' ? null : parseMoney(item.percentage, `${name} percentage`, { allowZero: true });
+    if (percentage && percentage.gt(100)) throw new HttpError(400, `${name} percentage cannot exceed 100%.`);
+    const amount = percentage == null
+      ? parseMoney(item.amount, `${name} amount`)
+      : monthlyBase.mul(percentage).div(100).toDecimalPlaces(2);
+    return { kind: item.kind, name, amount, percentage, sortOrder: index };
   });
 }
 
@@ -184,7 +189,7 @@ function sendPayslipPdf(res, entry) {
   const period = entry.payrollRun.periodStart.toISOString().slice(0, 7);
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `attachment; filename="worklance-payslip-${employeeSlug}-${period}.pdf"`);
+  res.setHeader('Content-Disposition', `attachment; filename="sctc-payslip-${employeeSlug}-${period}.pdf"`);
   res.send(pdf);
 }
 
@@ -194,7 +199,7 @@ function profileInput(body) {
   if (invalid.length) throw new HttpError(400, `These compensation fields cannot be changed: ${invalid.join(', ')}.`);
   if (!Object.hasOwn(body, 'monthlyBase') || !Object.hasOwn(body, 'components')) throw new HttpError(400, 'Provide a monthly base salary and recurring components.');
   const monthlyBase = parseMoney(body.monthlyBase, 'Monthly base salary');
-  const components = parseComponents(body.components);
+  const components = parseComponents(body.components, monthlyBase);
   assertNonNegativeNet([{ kind: 'EARNING', amount: monthlyBase }, ...components]);
   return { monthlyBase, components };
 }
@@ -203,7 +208,7 @@ function entryFromEmployee(employee) {
   const profile = employee.payrollProfile;
   const items = [
     { kind: 'EARNING', source: 'BASE', name: 'Base salary', amount: profile.monthlyBase, sortOrder: 0 },
-    ...profile.components.map((item, index) => ({ kind: item.kind, source: 'RECURRING', name: item.name, amount: item.amount, sortOrder: index + 1 })),
+    ...profile.components.map((item, index) => ({ kind: item.kind, source: 'RECURRING', name: item.name, amount: item.percentage == null ? item.amount : profile.monthlyBase.mul(item.percentage).div(100).toDecimalPlaces(2), sortOrder: index + 1 })),
   ];
   assertNonNegativeNet(items);
   const grossEarnings = sumByKind(items, 'EARNING');
@@ -337,7 +342,7 @@ router.get('/compensation', manager, asyncHandler(async (req, res) => {
     role: user.role, branch: user.branch,
     compensation: user.payrollProfile ? {
       monthlyBase: amountText(user.payrollProfile.monthlyBase),
-      components: user.payrollProfile.components.map((item) => ({ kind: item.kind, name: item.name, amount: amountText(item.amount) })),
+      components: user.payrollProfile.components.map((item) => ({ kind: item.kind, name: item.name, amount: amountText(item.amount), percentage: item.percentage == null ? null : amountText(item.percentage) })),
       updatedAt: user.payrollProfile.updatedAt.toISOString(),
     } : null,
   })) });
@@ -379,7 +384,7 @@ router.put('/compensation/:userId', manager, asyncHandler(async (req, res) => {
     return tx.payrollProfile.findUnique({ where: { id: saved.id }, include: { components: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] } } });
   });
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ compensation: { monthlyBase: amountText(profile.monthlyBase), components: profile.components.map((item) => ({ kind: item.kind, name: item.name, amount: amountText(item.amount) })), updatedAt: profile.updatedAt.toISOString() } });
+  res.json({ compensation: { monthlyBase: amountText(profile.monthlyBase), components: profile.components.map((item) => ({ kind: item.kind, name: item.name, amount: amountText(item.amount), percentage: item.percentage == null ? null : amountText(item.percentage) })), updatedAt: profile.updatedAt.toISOString() } });
 }));
 
 router.get('/runs', manager, asyncHandler(async (req, res) => {
@@ -547,6 +552,58 @@ router.delete('/runs/:runId/entries/:entryId/items/:itemId', manager, asyncHandl
     return changed;
   });
   res.json({ entry: serializeEntry(updated) });
+}));
+
+router.put('/runs/:runId/entries/:entryId/items/:itemId', manager, asyncHandler(async (req, res) => {
+  validId(req.params.runId, 'Payroll run id');
+  validId(req.params.entryId, 'Payroll entry id');
+  validId(req.params.itemId, 'Payroll item id');
+  if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body) || Object.keys(req.body).some((key) => !['kind', 'name', 'amount'].includes(key))) {
+    throw new HttpError(400, 'Provide the updated pay component type, name, and amount.');
+  }
+  if (!['EARNING', 'DEDUCTION'].includes(req.body.kind)) throw new HttpError(400, 'Pay component must be an earning or deduction.');
+  if (typeof req.body.name !== 'string' || req.body.name.trim().length > 80 || !COMPONENT_NAME.test(req.body.name.trim())) throw new HttpError(400, 'Pay component name must be 1–80 characters.');
+  const amount = parseMoney(req.body.amount, 'Pay component amount');
+  const run = await getVisibleRun(req.auth.user, req.params.runId);
+  if (run.status !== 'DRAFT') throw new HttpError(409, 'Reopen the payroll run before editing its pay components.');
+  const updated = await prisma.$transaction(async (tx) => {
+    const locked = await tx.payrollRun.updateMany({ where: { id: run.id, status: 'DRAFT' }, data: { updatedAt: new Date() } });
+    if (!locked.count) throw new HttpError(409, 'This payroll run is no longer a draft. Refresh and try again.');
+    const entry = await tx.payrollEntry.findFirst({ where: { id: req.params.entryId, payrollRunId: run.id }, include: { items: true } });
+    const item = entry?.items.find((candidate) => candidate.id === req.params.itemId);
+    if (!entry || !item) throw new HttpError(404, 'Pay component was not found.');
+    if (item.source === 'BASE' && req.body.kind !== 'EARNING') throw new HttpError(400, 'Base salary must remain an earning.');
+    const proposedItems = entry.items.map((candidate) => candidate.id === item.id ? { ...candidate, kind: req.body.kind, amount } : candidate);
+    assertNonNegativeNet(proposedItems);
+    await tx.payrollEntryItem.update({ where: { id: item.id }, data: { kind: req.body.kind, name: req.body.name.trim(), amount } });
+    const grossEarnings = sumByKind(proposedItems, 'EARNING');
+    const totalDeductions = sumByKind(proposedItems, 'DEDUCTION');
+    const changed = await tx.payrollEntry.update({
+      where: { id: entry.id },
+      data: { ...(item.source === 'BASE' ? { monthlyBase: amount } : {}), grossEarnings, totalDeductions, netPay: grossEarnings.minus(totalDeductions) },
+      include: { items: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] } },
+    });
+    await tx.auditLog.create({ data: { actorId: req.auth.user.id, action: 'PAYROLL_COMPONENT_UPDATED', targetType: 'PayrollEntryItem', targetId: item.id, details: { runId: run.id, entryId: entry.id, source: item.source, kind: req.body.kind, name: req.body.name.trim(), amount: amount.toFixed(2), branchId: run.branchId } } });
+    return changed;
+  });
+  res.json({ entry: serializeEntry(updated) });
+}));
+
+router.post('/runs/:runId/reopen', manager, asyncHandler(async (req, res) => {
+  validId(req.params.runId, 'Payroll run id');
+  if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body) || Object.keys(req.body).length) throw new HttpError(400, 'No additional fields are accepted.');
+  const run = await getVisibleRun(req.auth.user, req.params.runId);
+  if (!['FINALIZED', 'PAID'].includes(run.status)) throw new HttpError(409, 'Only finalized or paid payroll runs can be reopened.');
+  const reopened = await prisma.$transaction(async (tx) => {
+    const changed = await tx.payrollRun.updateMany({
+      where: { id: run.id, status: run.status },
+      data: { status: 'DRAFT', finalizedById: null, finalizedAt: null, paidById: null, paidAt: null },
+    });
+    if (!changed.count) throw new HttpError(409, 'This payroll run has already changed. Refresh and try again.');
+    await tx.auditLog.create({ data: { actorId: req.auth.user.id, action: 'PAYROLL_RUN_REOPENED', targetType: 'PayrollRun', targetId: run.id, details: { previousStatus: run.status, previousFinalizedAt: run.finalizedAt?.toISOString() ?? null, previousPaidAt: run.paidAt?.toISOString() ?? null, previousPaidById: run.paidById, branchId: run.branchId, periodStart: run.periodStart.toISOString().slice(0, 10), employeeCount: run.entries.length } } });
+    return tx.payrollRun.findUnique({ where: { id: run.id }, include: runInclude });
+  });
+  res.json({ run: serializeRun(reopened) });
 }));
 
 router.post('/runs/:runId/finalize', manager, asyncHandler(async (req, res) => {

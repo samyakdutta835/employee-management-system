@@ -24,13 +24,25 @@ router.post('/accounts/:id/decision', asyncHandler(async (req, res) => {
   let monthlySalary;
   let dutyStart;
   let dutyEnd;
+  let dutyBreakStart = null;
+  let dutyBreakEnd = null;
   if (decision === 'approve') {
     const salaryText = String(req.body.monthlySalary ?? '');
     if (!/^\d{1,10}(\.\d{1,2})?$/.test(salaryText) || Number(salaryText) <= 0 || Number(salaryText) > 9999999999.99) throw new HttpError(400, 'Enter a valid monthly salary in INR.');
     dutyStart = req.body.dutyStart;
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(dutyStart ?? '')) throw new HttpError(400, 'Choose a valid shift start time.');
     const [hour, minute] = dutyStart.split(':').map(Number);
-    const endMinutes = (hour * 60 + minute + 600) % 1440;
+    const startMinutes = hour * 60 + minute;
+    const hasBreak = req.body.dutyBreakStart != null && req.body.dutyBreakStart !== '';
+    if (startMinutes + (hasBreak ? 720 : 600) > 1440) throw new HttpError(400, 'Duty schedules must finish before midnight.');
+    if (hasBreak) {
+      dutyBreakStart = req.body.dutyBreakStart;
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(dutyBreakStart)) throw new HttpError(400, 'Choose a valid break start time.');
+      const breakMinutes = Number(dutyBreakStart.slice(0, 2)) * 60 + Number(dutyBreakStart.slice(3));
+      if (breakMinutes < startMinutes + 60 || breakMinutes + 120 > startMinutes + 720) throw new HttpError(400, 'The two-hour break must fall inside the 12-hour shift, with at least one duty hour before it.');
+      dutyBreakEnd = `${String(Math.floor((breakMinutes + 120) / 60)).padStart(2, '0')}:${String((breakMinutes + 120) % 60).padStart(2, '0')}`;
+    }
+    const endMinutes = startMinutes + (hasBreak ? 720 : 600);
     dutyEnd = `${String(Math.floor(endMinutes / 60)).padStart(2, '0')}:${String(endMinutes % 60).padStart(2, '0')}`;
     monthlySalary = salaryText;
   }
@@ -45,7 +57,7 @@ router.post('/accounts/:id/decision', asyncHandler(async (req, res) => {
         accountStatus: decision === 'approve' ? 'ACTIVE' : 'REJECTED',
         approvedAt: decision === 'approve' ? new Date() : null,
         approvedById: req.auth.user.id,
-        ...(decision === 'approve' ? { retirementDate, dutyStart, dutyEnd } : {}),
+        ...(decision === 'approve' ? { retirementDate, dutyStart, dutyEnd, dutyBreakStart, dutyBreakEnd } : {}),
       },
     });
     if (!updated.count) throw new HttpError(404, 'That pending account was not found or has already been reviewed.');

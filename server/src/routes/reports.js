@@ -126,10 +126,12 @@ router.get('/export', asyncHandler(async (req, res) => {
       take: 25_000,
     });
     rows = [
-      ['Employee code', 'First name', 'Last name', 'Job title', 'Branch', 'Office date', 'Check-in (office time)', 'Check-out (office time)', 'Hours'],
+      ['Employee code', 'First name', 'Last name', 'Job title', 'Branch', 'Office date', 'Check-in (office time)', 'Break start (office time)', 'Break end (office time)', 'Check-out (office time)', 'Duty hours'],
       ...records.map((record) => {
-        const hours = record.checkOutAt ? Math.max(0, (record.checkOutAt - record.checkInAt) / 3_600_000).toFixed(2) : '';
-        return [record.user.employeeCode, record.user.firstName, record.user.lastName, record.user.jobTitle, record.user.branch.name, dateKey(record.workDate), localTimestamp(record.checkInAt, office.timeZone), localTimestamp(record.checkOutAt, office.timeZone), hours];
+        const elapsed = record.checkOutAt ? record.checkOutAt - record.checkInAt : 0;
+        const breakMs = record.breakStartedAt && record.breakEndedAt ? record.breakEndedAt - record.breakStartedAt : 0;
+        const hours = record.checkOutAt ? Math.max(0, (elapsed - breakMs) / 3_600_000).toFixed(2) : '';
+        return [record.user.employeeCode, record.user.firstName, record.user.lastName, record.user.jobTitle, record.user.branch.name, dateKey(record.workDate), localTimestamp(record.checkInAt, office.timeZone), localTimestamp(record.breakStartedAt, office.timeZone), localTimestamp(record.breakEndedAt, office.timeZone), localTimestamp(record.checkOutAt, office.timeZone), hours];
       }),
     ];
   } else {
@@ -152,7 +154,7 @@ router.get('/export', asyncHandler(async (req, res) => {
       ]),
     ];
   }
-  const filename = `worklance-${type}-${dateKey(range.from)}-to-${dateKey(range.to)}.csv`;
+  const filename = `sctc-${type}-${dateKey(range.from)}-to-${dateKey(range.to)}.csv`;
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);

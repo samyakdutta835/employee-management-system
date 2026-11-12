@@ -16,11 +16,15 @@ services:
         sync: false
       - key: CLIENT_URL
         sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
       - key: PROPRIETOR_SETUP_TOKEN
         sync: false
       - key: COOKIE_SAME_SITE
         value: none
       - key: OFFICE_NAME
-        value: Worklance Main Office
+        value: SCTC
       - key: OFFICE_TIME_ZONE
         value: Asia/Kolkata

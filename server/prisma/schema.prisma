@@ -1,4 +1,4 @@
-// Worklance operates one company office with employees assigned to branch locations.
+// SCTC operates one company office with employees assigned to branch locations.
 generator client {
   provider = "prisma-client-js"
 }
@@ -127,6 +127,8 @@ model User {
   retirementDate DateTime?    @db.Date
   dutyStart     String?       @db.VarChar(5)
   dutyEnd       String?       @db.VarChar(5)
+  dutyBreakStart String?      @db.VarChar(5)
+  dutyBreakEnd   String?      @db.VarChar(5)
   phone         String?       @db.VarChar(32)
   jobTitle      String?       @db.VarChar(100)
   employeeCode  String?       @unique @db.VarChar(32)
@@ -152,6 +154,7 @@ model User {
   permissionGrants      PermissionGrant[]    @relation("PermissionSubject")
   permissionsGranted    PermissionGrant[]    @relation("PermissionGrantor")
   sessions              Session[]
+  passwordResetTokens   PasswordResetToken[]
   notifications         Notification[]
   payrollProfile        PayrollProfile?
   payrollEntries        PayrollEntry[]
@@ -171,6 +174,19 @@ model Session {
   tokenHash String    @unique @db.Char(64)
   expiresAt DateTime  @db.Timestamptz(6)
   revokedAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique @db.Char(64)
+  expiresAt DateTime  @db.Timestamptz(6)
+  usedAt    DateTime? @db.Timestamptz(6)
   createdAt DateTime  @default(now()) @db.Timestamptz(6)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -198,6 +214,8 @@ model Attendance {
   workDate   DateTime  @db.Date
   checkInAt  DateTime  @db.Timestamptz(6)
   checkOutAt DateTime? @db.Timestamptz(6)
+  breakStartedAt DateTime? @db.Timestamptz(6)
+  breakEndedAt DateTime?   @db.Timestamptz(6)
   createdAt  DateTime  @default(now()) @db.Timestamptz(6)
   updatedAt  DateTime  @updatedAt @db.Timestamptz(6)
 
@@ -341,6 +359,7 @@ model PayrollProfileComponent {
   kind         PayrollItemKind
   name         String          @db.VarChar(80)
   amount       Decimal         @db.Decimal(12, 2)
+  percentage   Decimal?        @db.Decimal(5, 2)
   sortOrder    Int             @default(0)
   createdAt    DateTime        @default(now()) @db.Timestamptz(6)
 

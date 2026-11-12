@@ -43,6 +43,8 @@ export const payrollApi = {
   deleteDraftRun: (runId) => request(`/api/payroll/runs/${runId}`, { method: 'DELETE' }),
   addAdjustment: (runId, entryId, item) => request(`/api/payroll/runs/${runId}/entries/${entryId}/items`, json('POST', item)),
   removeAdjustment: (runId, entryId, itemId) => request(`/api/payroll/runs/${runId}/entries/${entryId}/items/${itemId}`, { method: 'DELETE' }),
+  updateItem: (runId, entryId, itemId, item) => request(`/api/payroll/runs/${runId}/entries/${entryId}/items/${itemId}`, json('PUT', item)),
+  reopen: (runId) => request(`/api/payroll/runs/${runId}/reopen`, json('POST', {})),
   finalize: (runId) => request(`/api/payroll/runs/${runId}/finalize`, json('POST', {})),
   markPaid: (runId) => request(`/api/payroll/runs/${runId}/mark-paid`, json('POST', {})),
 };

@@ -41,5 +41,7 @@ export const attendanceApi = {
   },
   checkIn: () => request('/api/attendance/check-in', { method: 'POST', body: '{}' }),
   checkOut: () => request('/api/attendance/check-out', { method: 'POST', body: '{}' }),
+  startBreak: () => request('/api/attendance/break/start', { method: 'POST', body: '{}' }),
+  endBreak: () => request('/api/attendance/break/end', { method: 'POST', body: '{}' }),
   correct: (id, correction) => request(`/api/attendance/${id}`, { method: 'PATCH', body: JSON.stringify(correction) }),
 };

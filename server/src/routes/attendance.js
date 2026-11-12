@@ -12,6 +12,8 @@ const ATTENDANCE_SELECT = {
   workDate: true,
   checkInAt: true,
   checkOutAt: true,
+  breakStartedAt: true,
+  breakEndedAt: true,
   createdAt: true,
   updatedAt: true,
 };
@@ -30,6 +32,7 @@ router.use(requireAuth, asyncHandler(async (req, _res, next) => {
     workDayStart: office.workDayStart,
     workDayEnd: office.workDayEnd,
   };
+  req.attendanceSchedule = await prisma.user.findUnique({ where: { id: req.auth.user.id }, select: { dutyStart: true, dutyEnd: true, dutyBreakStart: true, dutyBreakEnd: true } });
   next();
 }));
 
@@ -99,6 +102,9 @@ function attendanceView(record, withEmployee = false) {
     workDate: dateKey(record.workDate),
     checkInAt: record.checkInAt,
     checkOutAt: record.checkOutAt,
+    breakStartedAt: record.breakStartedAt,
+    breakEndedAt: record.breakEndedAt,
+    workedMinutes: Math.max(0, Math.floor(((record.checkOutAt ?? new Date()) - record.checkInAt - (record.breakStartedAt ? (record.breakEndedAt ?? new Date()) - record.breakStartedAt : 0)) / 60_000)),
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
     ...(withEmployee ? { employee: record.user } : {}),
@@ -140,6 +146,7 @@ router.get('/me', asyncHandler(async (req, res) => {
   res.json({
     today: { workDate: today.key, isWorkingDay: office.workingDays.includes(today.weekday) && !holiday, isHoliday: Boolean(holiday), holidayName: holiday?.name ?? null, attendance: attendanceView(todayRecord) },
     openAttendance: attendanceView(openRecord),
+    dutySchedule: req.attendanceSchedule,
     workRules: workRules(office),
     history: records.map((record) => attendanceView(record)),
     pagination: { page, pageSize, total, pageCount: Math.ceil(total / pageSize) },
@@ -176,13 +183,46 @@ router.post('/check-out', asyncHandler(async (req, res) => {
     select: ATTENDANCE_SELECT,
   });
   if (!current) throw new HttpError(409, 'There is no open attendance record to check out.', 'NO_OPEN_ATTENDANCE');
+  if (current.breakStartedAt && !current.breakEndedAt) throw new HttpError(409, 'End your break before checking out.', 'BREAK_IN_PROGRESS');
+  if (req.attendanceSchedule?.dutyBreakStart && current.workDate.getTime() === officeDateInfo(new Date(), req.attendanceOffice).workDate.getTime() && !current.breakEndedAt) throw new HttpError(409, 'Record your scheduled two-hour break before checking out.', 'BREAK_NOT_RECORDED');
 
   const now = new Date();
   if (now < current.checkInAt) throw new HttpError(409, 'The office clock is earlier than your check-in time.', 'INVALID_CHECK_OUT_TIME');
+  const elapsedMs = now.getTime() - current.checkInAt.getTime();
+  const breakMs = current.breakStartedAt && current.breakEndedAt ? current.breakEndedAt.getTime() - current.breakStartedAt.getTime() : 0;
+  if (elapsedMs - breakMs < 10 * 60 * 60 * 1000) throw new HttpError(409, 'Complete 10 hours of duty time before checking out.', 'DUTY_HOURS_INCOMPLETE');
   const result = await prisma.attendance.updateMany({ where: { id: current.id, checkOutAt: null }, data: { checkOutAt: now } });
   if (!result.count) throw new HttpError(409, 'This attendance record was already checked out.', 'ALREADY_CHECKED_OUT');
   const record = await prisma.attendance.findUnique({ where: { id: current.id }, select: ATTENDANCE_SELECT });
   res.json({ attendance: attendanceView(record) });
+}));
+
+router.post('/break/start', asyncHandler(async (req, res) => {
+  if (!req.attendanceSchedule?.dutyBreakStart) throw new HttpError(403, 'Your duty schedule does not include a break.', 'BREAK_NOT_SCHEDULED');
+  const current = await prisma.attendance.findFirst({ where: { userId: req.auth.user.id, checkOutAt: null }, orderBy: [{ workDate: 'desc' }, { checkInAt: 'desc' }], select: ATTENDANCE_SELECT });
+  if (!current) throw new HttpError(409, 'Check in before starting your scheduled break.', 'NO_OPEN_ATTENDANCE');
+  if (current.workDate.getTime() !== officeDateInfo(new Date(), req.attendanceOffice).workDate.getTime()) throw new HttpError(409, 'A break can only be recorded on today’s attendance.', 'BREAK_WRONG_DAY');
+  if (current.breakStartedAt) throw new HttpError(409, current.breakEndedAt ? 'Your scheduled break has already been recorded.' : 'Your break is already in progress.', 'BREAK_ALREADY_RECORDED');
+  const now = new Date();
+  const localTime = new Intl.DateTimeFormat('en-GB', { timeZone: req.attendanceOffice.timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
+  if (localTime < req.attendanceSchedule.dutyBreakStart) throw new HttpError(409, `Your scheduled break starts at ${req.attendanceSchedule.dutyBreakStart}.`, 'BREAK_NOT_DUE');
+  const changed = await prisma.attendance.updateMany({ where: { id: current.id, checkOutAt: null, breakStartedAt: null }, data: { breakStartedAt: now } });
+  if (!changed.count) throw new HttpError(409, 'Attendance changed. Refresh and try again.');
+  const attendance = await prisma.attendance.findUnique({ where: { id: current.id }, select: ATTENDANCE_SELECT });
+  res.json({ attendance: attendanceView(attendance) });
+}));
+
+router.post('/break/end', asyncHandler(async (req, res) => {
+  const current = await prisma.attendance.findFirst({ where: { userId: req.auth.user.id, checkOutAt: null }, orderBy: [{ workDate: 'desc' }, { checkInAt: 'desc' }], select: ATTENDANCE_SELECT });
+  if (!current?.breakStartedAt) throw new HttpError(409, 'Start your scheduled break before ending it.', 'NO_BREAK_IN_PROGRESS');
+  if (current.workDate.getTime() !== officeDateInfo(new Date(), req.attendanceOffice).workDate.getTime()) throw new HttpError(409, 'A break can only be recorded on today’s attendance.', 'BREAK_WRONG_DAY');
+  if (current.breakEndedAt) throw new HttpError(409, 'Your break has already ended.', 'BREAK_ALREADY_ENDED');
+  const now = new Date();
+  if (now < new Date(current.breakStartedAt.getTime() + 2 * 60 * 60 * 1000)) throw new HttpError(409, 'The scheduled break is two hours. You can check back in after it ends.', 'BREAK_NOT_FINISHED');
+  const changed = await prisma.attendance.updateMany({ where: { id: current.id, checkOutAt: null, breakEndedAt: null }, data: { breakEndedAt: now } });
+  if (!changed.count) throw new HttpError(409, 'Attendance changed. Refresh and try again.');
+  const attendance = await prisma.attendance.findUnique({ where: { id: current.id }, select: ATTENDANCE_SELECT });
+  res.json({ attendance: attendanceView(attendance) });
 }));
 
 router.get('/team', requirePermission('REVIEW_ATTENDANCE'), asyncHandler(async (req, res) => {
@@ -231,12 +271,12 @@ router.patch('/:id', requirePermission('REVIEW_ATTENDANCE'), asyncHandler(async 
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.params.id)) throw new HttpError(400, 'Attendance id is invalid.');
   const body = req.body;
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Provide attendance correction fields.');
-  const allowed = new Set(['checkInAt', 'checkOutAt', 'reason']);
+  const allowed = new Set(['checkInAt', 'checkOutAt', 'breakStartedAt', 'breakEndedAt', 'reason']);
   const invalid = Object.keys(body).filter((key) => !allowed.has(key));
   if (invalid.length) throw new HttpError(400, `These fields cannot be changed here: ${invalid.join(', ')}.`);
   const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
   if (reason.length < 5 || reason.length > 500) throw new HttpError(400, 'Provide a correction reason between 5 and 500 characters.');
-  if (!Object.hasOwn(body, 'checkInAt') && !Object.hasOwn(body, 'checkOutAt')) throw new HttpError(400, 'Choose a check-in or check-out time to correct.');
+  if (!['checkInAt', 'checkOutAt', 'breakStartedAt', 'breakEndedAt'].some((key) => Object.hasOwn(body, key))) throw new HttpError(400, 'Choose an attendance time to correct.');
 
   const existing = await prisma.attendance.findFirst({
     where: { id: req.params.id, ...branchRelationScope(req.auth.user) },
@@ -247,13 +287,20 @@ router.patch('/:id', requirePermission('REVIEW_ATTENDANCE'), asyncHandler(async 
   const data = {};
   if (Object.hasOwn(body, 'checkInAt')) data.checkInAt = parseInstant(body.checkInAt, 'checkInAt');
   if (Object.hasOwn(body, 'checkOutAt')) data.checkOutAt = body.checkOutAt === null ? null : parseInstant(body.checkOutAt, 'checkOutAt');
+  if (Object.hasOwn(body, 'breakStartedAt')) data.breakStartedAt = body.breakStartedAt === null ? null : parseInstant(body.breakStartedAt, 'breakStartedAt');
+  if (Object.hasOwn(body, 'breakEndedAt')) data.breakEndedAt = body.breakEndedAt === null ? null : parseInstant(body.breakEndedAt, 'breakEndedAt');
   const nextCheckIn = data.checkInAt ?? existing.checkInAt;
   const nextCheckOut = Object.hasOwn(data, 'checkOutAt') ? data.checkOutAt : existing.checkOutAt;
+  const nextBreakStart = Object.hasOwn(data, 'breakStartedAt') ? data.breakStartedAt : existing.breakStartedAt;
+  const nextBreakEnd = Object.hasOwn(data, 'breakEndedAt') ? data.breakEndedAt : existing.breakEndedAt;
   const office = req.attendanceOffice;
   const correctedWorkDate = officeDateInfo(nextCheckIn, office).key;
   if (correctedWorkDate !== dateKey(existing.workDate)) throw new HttpError(400, 'A correction must keep check-in on the recorded office work date.');
   if (!office.workingDays.includes(officeWeekday(existing.workDate))) throw new HttpError(400, 'The recorded work date is not a scheduled office work day.');
   if (nextCheckOut && nextCheckOut < nextCheckIn) throw new HttpError(400, 'Check-out must be on or after check-in.');
+  if (Boolean(nextBreakStart) !== Boolean(nextBreakEnd)) throw new HttpError(400, 'Provide both break start and break end, or clear both.');
+  if (nextBreakStart && (nextBreakStart < nextCheckIn || (nextCheckOut && nextBreakEnd > nextCheckOut) || nextBreakEnd - nextBreakStart < 2 * 60 * 60 * 1000)) throw new HttpError(400, 'The break must be within the attendance record and last at least two hours.');
+  if (nextCheckOut && nextCheckOut - nextCheckIn - (nextBreakStart ? nextBreakEnd - nextBreakStart : 0) < 10 * 60 * 60 * 1000) throw new HttpError(400, 'Corrected attendance must include 10 duty hours.');
 
   const updated = await prisma.$transaction(async (tx) => {
     const record = await tx.attendance.update({ where: { id: existing.id }, data, select: ATTENDANCE_SELECT });
@@ -265,8 +312,8 @@ router.patch('/:id', requirePermission('REVIEW_ATTENDANCE'), asyncHandler(async 
         targetId: record.id,
         details: {
           reason,
-          previous: { checkInAt: existing.checkInAt.toISOString(), checkOutAt: existing.checkOutAt?.toISOString() ?? null },
-          updated: { checkInAt: record.checkInAt.toISOString(), checkOutAt: record.checkOutAt?.toISOString() ?? null },
+          previous: { checkInAt: existing.checkInAt.toISOString(), breakStartedAt: existing.breakStartedAt?.toISOString() ?? null, breakEndedAt: existing.breakEndedAt?.toISOString() ?? null, checkOutAt: existing.checkOutAt?.toISOString() ?? null },
+          updated: { checkInAt: record.checkInAt.toISOString(), breakStartedAt: record.breakStartedAt?.toISOString() ?? null, breakEndedAt: record.breakEndedAt?.toISOString() ?? null, checkOutAt: record.checkOutAt?.toISOString() ?? null },
         },
       },
     });

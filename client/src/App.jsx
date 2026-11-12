@@ -75,7 +75,7 @@ function Brand() {
         <UsersRound size={20} strokeWidth={2.4} />
       </span>
       <span>
-        <span className="block text-[17px] font-bold tracking-[-0.04em] text-slate-950 dark:text-white">worklance</span>
+        <span className="block text-[17px] font-bold tracking-[-0.04em] text-slate-950 dark:text-white">SCTC</span>
         <span className="-mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.15em] text-slate-400">People, in sync</span>
       </span>
     </a>
@@ -103,7 +103,7 @@ function Sidebar({ activePage, onNavigate, onOpenProfile, mobileOpen, onClose, u
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-xs font-semibold text-slate-800 dark:text-slate-100">Your workspace</span>
-            <span className="mt-0.5 block truncate text-[11px] text-slate-500 dark:text-slate-400">{user.branch?.name ?? user.office?.name ?? 'Main Branch'}</span>
+            <span className="mt-0.5 block truncate text-[11px] text-slate-500 dark:text-slate-400">{user.branch?.name ?? user.office?.name ?? 'SCTC Bandel Branch'}</span>
           </span>
           <ChevronDown size={15} className="text-slate-400" />
         </div>
@@ -216,7 +216,7 @@ const moduleInfo = {
   attendance: { icon: Clock3, phase: 'Phase 5', title: 'A clear view of the workday', description: 'Check-ins, attendance history, office hours, and authorized corrections will live here.' },
   leave: { icon: CalendarDays, phase: 'Phase 6', title: 'Time off, without the back and forth', description: 'Employees request leave here, while reviewers track decisions and upcoming absences.' },
   approvals: { icon: FileClock, phase: 'Phases 3–6', title: 'The right requests, in one queue', description: 'Pending registrations and office requests will be routed here according to each person’s permissions.' },
-  settings: { icon: Settings2, phase: 'Phase 7', title: 'Make Worklance fit your office', description: 'Manage office rules, holidays, shared announcements, and workplace policies.' },
+  settings: { icon: Settings2, phase: 'Phase 7', title: 'Make SCTC fit your office', description: 'Manage office rules, holidays, shared announcements, and workplace policies.' },
 };
 
 function ModulePlaceholder({ page, onBack }) {
@@ -244,7 +244,7 @@ export default function App() {
   const [activePage, setActivePage] = useState(() => window.location.hash.slice(1) || 'overview');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [apiRefreshKey, setApiRefreshKey] = useState(0);
-  const [auth, setAuth] = useState({ loading: true, user: null, setupAvailable: false, officeName: 'Worklance Main Office' });
+  const [auth, setAuth] = useState({ loading: true, user: null, setupAvailable: false, officeName: 'SCTC' });
 
   useEffect(() => {
     let mounted = true;
@@ -254,7 +254,7 @@ export default function App() {
         loading: false,
         user: meResult.status === 'fulfilled' ? meResult.value.user : null,
         setupAvailable: setupResult.status === 'fulfilled' ? setupResult.value.setupAvailable : false,
-        officeName: setupResult.status === 'fulfilled' ? setupResult.value.officeName : 'Worklance Main Office',
+        officeName: setupResult.status === 'fulfilled' ? setupResult.value.officeName : 'SCTC',
       });
     });
     return () => { mounted = false; };
@@ -284,7 +284,7 @@ export default function App() {
   }, []);
 
   if (auth.loading) {
-    return <main className="app-shell grid min-h-screen place-items-center text-slate-500 dark:text-slate-400"><span className="inline-flex items-center gap-2 text-sm"><span className="size-2 animate-pulse rounded-full bg-forest-600" /> Connecting securely to Worklance…</span></main>;
+    return <main className="app-shell grid min-h-screen place-items-center text-slate-500 dark:text-slate-400"><span className="inline-flex items-center gap-2 text-sm"><span className="size-2 animate-pulse rounded-full bg-forest-600" /> Connecting securely to SCTC…</span></main>;
   }
   if (!auth.user) {
     return <AuthScreen setupAvailable={auth.setupAvailable} officeName={auth.officeName} onAuthenticated={(user) => setAuth((current) => ({ ...current, user, setupAvailable: false }))} />;

@@ -1,4 +1,4 @@
-# Employee Management System
+# SCTC Employee Management System
 
 A single-company employee management application with multiple branch locations, built with **PERN**, **JavaScript**, **Prisma**, and **Tailwind CSS**. Designed for an initial team of 25–40 employees.
 
@@ -17,11 +17,11 @@ A single-company employee management application with multiple branch locations,
 
 The API will enforce every permission. Hiding a button or page in React is not an authorization control. The first proprietor account will be created through a controlled setup step, not public registration.
 
-## Worklance implementation phases
+## SCTC implementation phases
 
 We will complete and review one phase at a time. Payroll uses monthly INR records with manual, office-entered amounts; it does not automate statutory calculations.
 
-1. **Foundation and product rules** — confirm the role boundaries and office policies as needed; establish the Worklance app shell, responsive navigation, Tailwind design tokens, accessible light/dark theme toggle with saved preference, route structure, API health connection, and local environment guidance.
+1. **Foundation and product rules** — confirm the role boundaries and office policies as needed; establish the SCTC app shell, responsive navigation, Tailwind design tokens, accessible light/dark theme toggle with saved preference, route structure, API health connection, and local environment guidance.
 2. **Database foundation** — connect PostgreSQL through Prisma, define the initial single-office data model and constraints, create the first migration, and add safe database setup/seed steps. Keep credentials in local environment files.
 3. **Authentication and approvals** — implement secure sign-up, login/logout, password hashing, session/token handling, pending-account approval, first-proprietor setup, and server-side role/permission middleware.
 4. **Employee directory and profiles** — let authorized staff review and maintain employee records; let employees view and update allowed personal fields; support search, filters, and account status.
@@ -34,7 +34,7 @@ We will complete and review one phase at a time. Payroll uses monthly INR record
 
 ### Current position
 
-**Phases 1–8 and 10 are implemented; Phase 9 payroll is implemented in the application and its migration must be applied to each database before use.** The Prisma schema, migrations, and idempotent office seed are in place. The development app uses the `worklance_dev` database in Neon. The pre-existing `neondb` database had a different schema and migration history, so it was left untouched. Phase 3 provides first-proprietor setup, employee registration and approval, login/logout, server-side sessions, and role/permission checks. Phase 4 adds a permission-checked employee directory, profile editing, employee self-service for name and phone, directory search and filters, and proprietor-only account suspension/reactivation. Phase 5 adds office-local attendance records, employee check-in/out and history, and permission-checked team review with audited corrections. Phase 6 adds leave requests, employee cancellation of pending requests, office-scoped reviewer decisions, yearly balance tracking, conflict checks, and audit entries. Phase 7 adds configurable office rules, holidays, shared announcements, and policies. Phase 8 provides role-appropriate live summaries, permission-gated operational reports and CSV exports, and in-app notifications for account and leave-request activity. Leave-day counts are saved when a request is submitted so future rule changes do not alter existing requests. The Phase 10 migration creates a default Main Branch and assigns existing accounts to it; proprietors can create branches and reassign employees. Senior staff access is scoped to their assigned branch. Before using a new migration on a database, confirm the Neon connection points to the intended database, then run `npm run prisma:generate` and `npm run prisma:deploy` from `server/`. Create the first proprietor through the setup screen before using the workspace.
+**Phases 1–8 and 10 are implemented; Phase 9 payroll is implemented in the application and its migration must be applied to each database before use.** The Prisma schema, migrations, and idempotent office seed are in place. The development app uses the `worklance_dev` database in Neon. The pre-existing `neondb` database had a different schema and migration history, so it was left untouched. Phase 3 provides first-proprietor setup, employee registration and approval, login/logout, server-side sessions, and role/permission checks. Phase 4 adds a permission-checked employee directory, profile editing, employee self-service for name and phone, directory search and filters, and proprietor-only account suspension/reactivation. Phase 5 adds office-local attendance records, employee check-in/out and history, and permission-checked team review with audited corrections. Phase 6 adds leave requests, employee cancellation of pending requests, office-scoped reviewer decisions, yearly balance tracking, conflict checks, and audit entries. Phase 7 adds configurable office rules, holidays, shared announcements, and policies. Phase 8 provides role-appropriate live summaries, permission-gated operational reports and CSV exports, and in-app notifications for account and leave-request activity. Leave-day counts are saved when a request is submitted so future rule changes do not alter existing requests. The Phase 10 migration creates a default branch and assigns existing accounts to it. The SCTC branding migration renames the current default branch to **SCTC Bandel Branch** without changing linked employee records; proprietors can later create additional branches and reassign employees. Senior staff access is scoped to their assigned branch. Before using a new migration on a database, confirm the Neon connection points to the intended database, then run `npm run prisma:generate` and `npm run prisma:deploy` from `server/`. Create the first proprietor through the setup screen before using the workspace.
 
 For local development, start the server and client in separate terminals. Vite forwards `/api` requests to `http://localhost:5000` by default:
 
@@ -145,7 +145,14 @@ This ZIP is a starter scaffold, not a completed or production-ready system. We w
 ## Phase 10 notes
 
 - Branches belong to the existing office. Each branch has a code, name, optional address, active status, and a default-for-new-accounts setting.
-- The migration creates a `MAIN` / **Main Branch** for each existing office and assigns current users to it. Existing attendance, leave, and account records remain linked through their employees.
+- The migration creates a `MAIN` / **SCTC Bandel Branch** for each existing office and assigns current users to it. Existing attendance, leave, and account records remain linked through their employees.
 - Proprietors can create and maintain branches, choose the default branch, filter people/attendance/leave/reports by branch, and reassign non-proprietor accounts. A branch with assigned accounts cannot be deactivated; move them first.
 - Senior staff retain their existing granted permissions, scoped to their assigned branch by the API. Employees and senior staff cannot switch branch filters to access another branch.
 - Branch support is implemented. When setting up an existing database, confirm the connection target before applying migrations; from `server/`, run `npm run prisma:generate`, `npm run prisma:deploy`, and `npm run prisma:seed`.
+
+## Account security notes
+
+- Sign-in includes password recovery with single-use reset links that expire after 30 minutes. Completing a reset revokes the account's active sessions.
+- Production email delivery uses Resend. Configure `RESEND_API_KEY` and `EMAIL_FROM` with a verified sender, then set `CLIENT_URL` to the deployed frontend origin.
+- In local development without Resend credentials, the forgot-password response provides a development-only reset link for testing. That link is never returned in production.
+- Apply the password reset schema migration with `cd server`, `npm run prisma:generate`, and `npm run prisma:deploy`.

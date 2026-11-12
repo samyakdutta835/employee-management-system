@@ -54,7 +54,7 @@ app.use((req, _res, next) => {
 });
 
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', message: 'Worklance API is running' });
+  res.json({ status: 'ok', message: 'SCTC API is running' });
 });
 
 app.use('/api/auth', authRoutes);

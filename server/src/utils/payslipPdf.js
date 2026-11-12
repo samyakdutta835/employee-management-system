@@ -36,7 +36,7 @@ export function createPayslipPdf(slip) {
     .toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   const employeeName = `${slip.employee.firstName} ${slip.employee.lastName}`.trim();
   const rows = [
-    { text: 'WORKLANCE - PAYSLIP', font: 'F2', size: 19, gap: 28 },
+    { text: 'SCTC - PAYSLIP', font: 'F2', size: 19, gap: 28 },
     { text: `${period} | ${slip.branch.name}`, font: 'F1', size: 11, gap: 24 },
     { text: `Employee: ${employeeName}`, font: 'F2', size: 12, gap: 19 },
     { text: `Employee code: ${slip.employee.employeeCode || 'Not assigned'}`, gap: 17 },
@@ -59,7 +59,7 @@ export function createPayslipPdf(slip) {
     { text: `Total deductions: ${inr(slip.totalDeductions)}`, gap: 18 },
     { text: `NET PAY: ${inr(slip.netPay)}`, font: 'F2', size: 14, gap: 27 },
   );
-  for (const line of wrap('Payroll figures are based on records maintained in Worklance. Verify applicable tax and statutory calculations separately.', 88)) {
+  for (const line of wrap('Payroll figures are based on records maintained in SCTC. Verify applicable tax and statutory calculations separately.', 88)) {
     rows.push({ text: line, size: 9, gap: 13 });
   }
 
@@ -69,7 +69,7 @@ export function createPayslipPdf(slip) {
   for (const row of rows) {
     if (y - row.gap < 50 && page.length) {
       pages.push(page);
-      page = [textCommand('WORKLANCE - PAYSLIP (CONTINUED)', 748, { font: 'F2', size: 13 })];
+      page = [textCommand('SCTC - PAYSLIP (CONTINUED)', 748, { font: 'F2', size: 13 })];
       y = 718;
     }
     y -= row.gap;

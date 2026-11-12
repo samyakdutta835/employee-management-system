@@ -44,14 +44,21 @@ function PendingNotice({ email, onBack }) {
 }
 
 export default function AuthScreen({ setupAvailable, officeName, onAuthenticated }) {
-  const [mode, setMode] = useState(setupAvailable ? 'setup' : 'login');
+  const initialResetToken = new URLSearchParams(window.location.search).get('resetToken') || '';
+  const [mode, setMode] = useState(initialResetToken ? 'reset' : setupAvailable ? 'setup' : 'login');
+  const [resetToken, setResetToken] = useState(initialResetToken);
   const [pendingEmail, setPendingEmail] = useState('');
-  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', phone: '', jobTitle: '', gender: '', dateOfBirth: '', password: '', setupToken: '' });
+  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', phone: '', jobTitle: '', gender: '', dateOfBirth: '', password: '', confirmPassword: '', setupToken: '' });
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [developmentResetUrl, setDevelopmentResetUrl] = useState('');
   const [loading, setLoading] = useState(false);
   const isSignup = mode === 'signup';
   const isSetup = mode === 'setup';
+  const isForgot = mode === 'forgot';
+  const isReset = mode === 'reset';
 
   function setField(event) {
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
@@ -59,8 +66,11 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
 
   function changeMode(nextMode) {
     setError('');
+    setNotice('');
+    setDevelopmentResetUrl('');
     setPendingEmail('');
     setShowPassword(false);
+    setShowConfirmPassword(false);
     setMode(nextMode);
   }
 
@@ -78,6 +88,18 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
           password: form.password,
         });
         onAuthenticated(user);
+      } else if (isForgot) {
+        const result = await authApi.forgotPassword({ email: form.email });
+        setNotice(result.message);
+        setDevelopmentResetUrl(result.developmentResetUrl || '');
+      } else if (isReset) {
+        if (form.password !== form.confirmPassword) throw new Error('The passwords do not match.');
+        const result = await authApi.resetPassword({ token: resetToken, password: form.password });
+        window.history.replaceState({}, '', `${window.location.pathname}${window.location.hash}`);
+        setResetToken('');
+        setForm((current) => ({ ...current, password: '', confirmPassword: '' }));
+        setNotice(result.message);
+        setMode('login');
       } else if (isSignup) {
         await authApi.signup({
           firstName: form.firstName,
@@ -101,12 +123,14 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
     }
   }
 
-  const title = isSetup ? 'Set up your workspace' : isSignup ? 'Request an employee account' : 'Welcome back';
+  const title = isSetup ? 'Set up your workspace' : isSignup ? 'Request an employee account' : isForgot ? 'Reset your password' : isReset ? 'Choose a new password' : 'Welcome back';
   const intro = isSetup
     ? 'Create the first proprietor account for your office.'
     : isSignup
       ? 'Your request will be sent to the proprietor for approval.'
-      : 'Sign in to continue to your Worklance workspace.';
+      : isForgot ? 'Enter your work email and we’ll send reset instructions if an active account matches.'
+        : isReset ? 'Choose a new password for your SCTC account.'
+          : 'Sign in to continue to your SCTC workspace.';
 
   return (
     <main className="app-shell auth-screen grid min-h-screen place-items-center px-4 py-10 text-slate-900 antialiased dark:text-slate-100 sm:px-6">
@@ -116,18 +140,18 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
           <div className="pointer-events-none absolute -bottom-24 -left-16 size-80 rounded-full border border-copper-300/15" />
           <div className="relative flex items-center gap-3">
             <span className="grid size-10 place-items-center rounded-[14px] bg-forest-300 text-[#10221f]"><UsersRound size={20} strokeWidth={2.4} /></span>
-            <span><span className="block text-lg font-bold tracking-tight">worklance</span><span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">People, in sync</span></span>
+            <span><span className="block text-lg font-bold tracking-tight">SCTC</span><span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">People, in sync</span></span>
           </div>
           <div className="relative py-12">
             <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.13em] text-forest-200"><ShieldCheck size={13} /> {isSetup ? 'Controlled first setup' : 'A calmer workday'}</p>
             <h1 className="mt-5 max-w-sm text-4xl font-semibold leading-[1.08] tracking-[-0.055em]">People operations, with room to breathe.</h1>
             <p className="mt-4 max-w-sm text-sm leading-6 text-white/55">A considered home for your team, everyday requests, and the decisions that keep work moving.</p>
           </div>
-          <div className="relative flex items-center gap-2 text-xs text-white/45"><Building2 size={15} /> {officeName || 'Worklance Main Office'}</div>
+          <div className="relative flex items-center gap-2 text-xs text-white/45"><Building2 size={15} /> {officeName || 'SCTC'}</div>
         </aside>
 
         <section className="p-6 sm:p-9 lg:p-12">
-          <div className="mb-8 flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400 md:hidden"><span className="grid size-8 place-items-center rounded-xl bg-forest-800 text-white"><UsersRound size={16} /></span> worklance</div>
+          <div className="mb-8 flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400 md:hidden"><span className="grid size-8 place-items-center rounded-xl bg-forest-800 text-white"><UsersRound size={16} /></span> SCTC</div>
           <div key={pendingEmail ? 'pending' : mode} className={`auth-mode-enter ${isSignup || pendingEmail ? 'auth-mode-enter-forward' : 'auth-mode-enter-back'}`}>
           {pendingEmail ? <PendingNotice email={pendingEmail} onBack={() => changeMode('login')} /> : <>
             <div className="mb-7">
@@ -140,16 +164,20 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
               {isSetup && <div className="rounded-xl border border-copper-300/60 bg-copper-50/50 p-3.5 text-xs leading-5 text-slate-600 dark:border-copper-300/15 dark:bg-copper-300/[0.05] dark:text-slate-300"><div className="flex items-center gap-2 font-semibold text-slate-800 dark:text-white"><KeyRound size={14} /> Setup key required</div><p className="mt-1.5">Copy <code className="rounded bg-black/[0.05] px-1 dark:bg-white/10">PROPRIETOR_SETUP_TOKEN</code> from your private <code className="rounded bg-black/[0.05] px-1 dark:bg-white/10">server/.env</code> file.</p></div>}
               {(isSetup || isSignup) && <div className="grid gap-3 sm:grid-cols-2"><Field label="First name" name="firstName" autoComplete="given-name" maxLength={80} value={form.firstName} onChange={setField} required /><Field label="Last name" name="lastName" autoComplete="family-name" maxLength={80} value={form.lastName} onChange={setField} required /></div>}
               {isSetup && <Field label="Proprietor setup key" name="setupToken" type="password" autoComplete="off" value={form.setupToken} onChange={setField} required />}
-              <Field label="Work email" name="email" type="email" autoComplete="email" maxLength={320} value={form.email} onChange={setField} required />
+              {(isSetup || isSignup || isForgot || mode === 'login') && <Field label="Work email" name="email" type="email" autoComplete="email" maxLength={320} value={form.email} onChange={setField} required />}
               {isSignup && <div className="grid gap-3 sm:grid-cols-2"><Field label="Job title (optional)" name="jobTitle" maxLength={100} value={form.jobTitle} onChange={setField} /><Field label="Phone (optional)" name="phone" type="tel" maxLength={32} autoComplete="tel" value={form.phone} onChange={setField} /></div>}
               {isSignup && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">Gender<select className={`${inputClass} mt-1.5`} name="gender" value={form.gender} onChange={setField} required><option value="">Select gender</option><option value="WOMAN">Woman</option><option value="MAN">Man</option><option value="NON_BINARY">Non-binary</option><option value="SELF_DESCRIBED">Self-described</option><option value="PREFER_NOT_TO_SAY">Prefer not to say</option></select></label><Field label="Date of birth" name="dateOfBirth" type="date" max={new Date().toISOString().slice(0, 10)} value={form.dateOfBirth} onChange={setField} required /></div>}
-              <PasswordField label="Password" id="auth-password" name="password" autoComplete={isSignup || isSetup ? 'new-password' : 'current-password'} minLength={8} maxLength={128} pattern={isSignup || isSetup ? newPasswordPattern : undefined} title={isSignup || isSetup ? 'Use at least 8 characters, including one uppercase letter and one special character.' : undefined} value={form.password} onChange={setField} required showPassword={showPassword} onToggle={() => setShowPassword((visible) => !visible)} />
-              {(isSignup || isSetup) && <p className="-mt-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">Use at least 8 characters, including one uppercase letter and one special character. Your password is securely hashed before it is stored.</p>}
+              {!(isForgot) && (isSetup || isSignup || isReset || mode === 'login') && <PasswordField label={isReset ? 'New password' : 'Password'} id="auth-password" name="password" autoComplete={isSignup || isSetup || isReset ? 'new-password' : 'current-password'} minLength={8} maxLength={128} pattern={isSignup || isSetup || isReset ? newPasswordPattern : undefined} title={isSignup || isSetup || isReset ? 'Use at least 8 characters, including one uppercase letter and one special character.' : undefined} value={form.password} onChange={setField} required showPassword={showPassword} onToggle={() => setShowPassword((visible) => !visible)} />}
+              {isReset && <PasswordField label="Confirm new password" id="auth-password-confirm" name="confirmPassword" autoComplete="new-password" minLength={8} maxLength={128} pattern={newPasswordPattern} title="Use at least 8 characters, including one uppercase letter and one special character." value={form.confirmPassword} onChange={setField} required showPassword={showConfirmPassword} onToggle={() => setShowConfirmPassword((visible) => !visible)} />}
+              {(isSignup || isSetup || isReset) && <p className="-mt-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">Use at least 8 characters, including one uppercase letter and one special character. Your password is securely hashed before it is stored.</p>}
+              {mode === 'login' && <div className="-mt-2 flex justify-end"><button type="button" onClick={() => changeMode('forgot')} className="text-xs font-semibold text-forest-900 hover:underline dark:text-forest-200">Forgot password?</button></div>}
               {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs leading-5 text-rose-700 dark:border-rose-300/15 dark:bg-rose-300/[0.06] dark:text-rose-200">{error}</p>}
-              <button type="submit" disabled={loading} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest-900 px-4 text-sm font-semibold text-white shadow-md shadow-forest-900/15 transition hover:bg-forest-950 disabled:cursor-wait disabled:opacity-60 dark:bg-forest-300 dark:text-[#10221f] dark:hover:bg-forest-200">{loading ? 'Please wait…' : isSetup ? 'Create proprietor account' : isSignup ? 'Send account request' : 'Sign in'} <ArrowRight size={15} /></button>
+              {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-xs leading-5 text-emerald-800 dark:border-emerald-300/15 dark:bg-emerald-300/[0.06] dark:text-emerald-200">{notice}{developmentResetUrl && <a className="mt-2 block break-all font-semibold underline" href={developmentResetUrl}>Open development reset link</a>}</p>}
+              <button type="submit" disabled={loading} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest-900 px-4 text-sm font-semibold text-white shadow-md shadow-forest-900/15 transition hover:bg-forest-950 disabled:cursor-wait disabled:opacity-60 dark:bg-forest-300 dark:text-[#10221f] dark:hover:bg-forest-200">{loading ? 'Please wait…' : isSetup ? 'Create proprietor account' : isSignup ? 'Send account request' : isForgot ? 'Send reset instructions' : isReset ? 'Save new password' : 'Sign in'} <ArrowRight size={15} /></button>
             </form>
 
-            {!isSetup && <div className="mt-6 border-t border-slate-100 pt-5 text-center text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">{isSignup ? 'Already approved?' : 'New to this workspace?'} <button type="button" onClick={() => changeMode(isSignup ? 'login' : 'signup')} className="font-semibold text-forest-900 hover:underline dark:text-forest-200">{isSignup ? 'Sign in' : 'Request an account'}</button></div>}
+            {(isForgot || isReset) && <div className="mt-6 border-t border-slate-100 pt-5 text-center text-xs text-slate-500 dark:border-white/10 dark:text-slate-400"><button type="button" onClick={() => { changeMode('login'); window.history.replaceState({}, '', `${window.location.pathname}${window.location.hash}`); }} className="font-semibold text-forest-900 hover:underline dark:text-forest-200">Back to sign in</button></div>}
+            {!isSetup && !isForgot && !isReset && <div className="mt-6 border-t border-slate-100 pt-5 text-center text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">{isSignup ? 'Already approved?' : 'New to this workspace?'} <button type="button" onClick={() => changeMode(isSignup ? 'login' : 'signup')} className="font-semibold text-forest-900 hover:underline dark:text-forest-200">{isSignup ? 'Sign in' : 'Request an account'}</button></div>}
           </>}
           </div>
         </section>
