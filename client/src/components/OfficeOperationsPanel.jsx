@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Clock3, Download, FileText, LoaderCircle, Megaphone, Pencil, Plus, RefreshCw, Save, Settings2, Trash2, X } from 'lucide-react';
 import { officeApi } from '../services/office.js';
+import { branchApi } from '../services/branches.js';
 import { downloadPrintablePdf } from '../utils/printablePdf.js';
 
 const cardClass = 'rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-white/10 dark:bg-[#0b0d0c]';
@@ -83,6 +84,8 @@ function ContentSection({ kind, items, canManage, draft, setDraft, editingId, se
 export default function OfficeOperationsPanel({ user }) {
   const [tab, setTab] = useState('office');
   const [year, setYear] = useState(new Date().getFullYear());
+  const [branchId, setBranchId] = useState('');
+  const [branches, setBranches] = useState([]);
   const [settings, setSettings] = useState(null);
   const [settingsDraft, setSettingsDraft] = useState(null);
   const [holidays, setHolidays] = useState([]);
@@ -99,10 +102,16 @@ export default function OfficeOperationsPanel({ user }) {
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
+    if (user.role !== 'PROPRIETOR') return;
+    branchApi.list().then(({ branches: items }) => setBranches(items.filter((branch) => branch.isActive))).catch(() => {});
+  }, [user.role]);
+
+  useEffect(() => {
     let current = true;
     setLoading(true);
     setError('');
-    Promise.all([officeApi.settings(), officeApi.holidays(year), officeApi.announcements(), officeApi.policies()])
+    const settingsRequest = branchId ? branchApi.settings(branchId) : officeApi.settings();
+    Promise.all([settingsRequest, officeApi.holidays(year, branchId), officeApi.announcements(), officeApi.policies()])
       .then(([settingsResult, holidayResult, announcementResult, policyResult]) => {
         if (!current) return;
         setSettings(settingsResult.settings);
@@ -114,7 +123,7 @@ export default function OfficeOperationsPanel({ user }) {
       .catch((loadError) => { if (current) setError(loadError.message); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [year, refreshKey]);
+  }, [year, refreshKey, branchId]);
 
   // The API returns canManage beside `settings`, not inside it. The role is
   // authoritative for the UI; the update endpoint independently enforces it.
@@ -123,17 +132,19 @@ export default function OfficeOperationsPanel({ user }) {
   async function saveSettings(event) {
     event.preventDefault(); setBusy('settings'); setError(''); setNotice('');
     try {
-      const { settings: updated } = await officeApi.updateSettings({
-        name: settingsDraft.name,
+      const payload = {
         timeZone: settingsDraft.timeZone,
         workingDays: settingsDraft.workingDays,
         workDayStart: settingsDraft.workDayStart,
         workDayEnd: settingsDraft.workDayEnd,
         annualLeaveDays: settingsDraft.annualLeaveDays,
         sickLeaveDays: settingsDraft.sickLeaveDays,
-      });
+      };
+      const { settings: updated } = branchId
+        ? await branchApi.updateSettings(branchId, payload)
+        : await officeApi.updateSettings({ ...payload, name: settingsDraft.name });
       setSettings(updated); setSettingsDraft({ ...updated, workingDays: [...updated.workingDays] });
-      setNotice('Office rules saved. New attendance and leave requests will use these settings.');
+      setNotice(branchId ? 'Branch rules saved. New attendance and leave requests will use them.' : 'Office defaults saved. Branches without overrides will use these settings.');
     } catch (saveError) { setError(saveError.message); }
     finally { setBusy(''); }
   }
@@ -141,8 +152,9 @@ export default function OfficeOperationsPanel({ user }) {
   async function saveHoliday(event) {
     event.preventDefault(); setBusy('holiday'); setError(''); setNotice('');
     try {
-      if (holidayEditing) await officeApi.updateHoliday(holidayEditing, holidayDraft);
-      else await officeApi.createHoliday(holidayDraft);
+      const payload = { ...holidayDraft, branchId: branchId || null };
+      if (holidayEditing) await officeApi.updateHoliday(holidayEditing, payload);
+      else await officeApi.createHoliday(payload);
       setHolidayDraft(emptyHoliday); setHolidayEditing(''); setNotice(holidayEditing ? 'Holiday updated.' : 'Holiday added to the office calendar.'); setRefreshKey((key) => key + 1);
     } catch (saveError) { setError(saveError.message); }
     finally { setBusy(''); }
@@ -153,6 +165,16 @@ export default function OfficeOperationsPanel({ user }) {
     setBusy(holiday.id); setError(''); setNotice('');
     try { await officeApi.deleteHoliday(holiday.id); setNotice('Holiday removed.'); setRefreshKey((key) => key + 1); }
     catch (deleteError) { setError(deleteError.message); }
+    finally { setBusy(''); }
+  }
+
+  async function resetBranchRules() {
+    if (!branchId || !window.confirm('Remove this branch’s overrides and inherit the office defaults?')) return;
+    setBusy('settings'); setError(''); setNotice('');
+    try {
+      await branchApi.updateSettings(branchId, { timeZone: null, workingDays: null, workDayStart: null, workDayEnd: null, annualLeaveDays: null, sickLeaveDays: null });
+      setNotice('Branch now inherits the office defaults.'); setRefreshKey((key) => key + 1);
+    } catch (resetError) { setError(resetError.message); }
     finally { setBusy(''); }
   }
 
@@ -212,14 +234,15 @@ export default function OfficeOperationsPanel({ user }) {
   return <div className="mx-auto max-w-[1280px] space-y-5">
     <section className="relative overflow-hidden rounded-[22px] border border-forest-200/90 bg-gradient-to-r from-[#e8f1e5] via-[#faf8f1] to-[#f4e8dc] px-5 py-5 dark:border-white/10 dark:from-[#07100c] dark:via-[#080a09] dark:to-[#100a07] sm:px-7 sm:py-6"><div className="pointer-events-none absolute -right-10 -top-24 size-64 rounded-full border-[34px] border-white/40 dark:border-white/[0.025]" /><div className="relative flex flex-wrap items-end justify-between gap-4"><div><p className="text-[10px] font-bold uppercase tracking-[0.15em] text-forest-900 dark:text-forest-300">Office operations</p><h2 className="mt-2 text-2xl font-semibold tracking-[-0.045em] text-slate-950 dark:text-white">Make SCTC fit your office</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">Keep work rules, office closures, announcements, and shared policies current for everyone.</p></div><div className="rounded-xl border border-white/70 bg-white/70 px-4 py-2.5 dark:border-white/10 dark:bg-black/20"><p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Access</p><p className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-white">{canManage ? 'You can manage office operations' : 'Shared office information'}</p></div></div></section>
     <div className="flex flex-wrap gap-2" role="tablist" aria-label="Office operations sections">{tabs.map(({ id, label, icon: Icon }) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); setError(''); setNotice(''); }} className={`inline-flex h-9 items-center gap-2 rounded-xl px-3 text-xs font-semibold transition ${tab === id ? 'bg-forest-900 text-white dark:bg-forest-300 dark:text-[#10221f]' : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b0d0c] dark:text-slate-300 dark:hover:bg-white/[0.05]'}`}><Icon size={14} />{label}</button>)}</div>
+    {canManage && ['office', 'holidays'].includes(tab) && <div className="flex flex-wrap items-center gap-2"><label className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">RULES AND HOLIDAYS FOR <select className={`${fieldClass} ml-2 min-w-48`} value={branchId} onChange={(event) => { setBranchId(event.target.value); setHolidayEditing(''); setHolidayDraft(emptyHoliday); }}><option value="">Office defaults / all branches</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>{branchId && tab === 'office' && <button type="button" onClick={resetBranchRules} disabled={busy === 'settings'} className="h-9 rounded-lg border border-slate-200 px-3 text-[10px] font-semibold text-slate-600 disabled:opacity-50 dark:border-white/10 dark:text-slate-300">Reset to office defaults</button>}</div>}
     {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-300/15 dark:bg-rose-300/[0.06] dark:text-rose-200">{error}</p>}
     {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-300/15 dark:bg-emerald-300/[0.06] dark:text-emerald-200">{notice}</p>}
     {loading ? <section className={`${cardClass} flex items-center justify-center gap-2 py-16 text-sm text-slate-500 dark:text-slate-400`}><LoaderCircle size={17} className="animate-spin" />Loading office information…</section> : <>
       {tab === 'office' && settingsDraft && <section className={`${cardClass} p-5 sm:p-6`}><div className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-center gap-2"><span className="grid size-9 place-items-center rounded-xl bg-forest-50 text-forest-800 dark:bg-forest-300/10 dark:text-forest-200"><Clock3 size={16} /></span><div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Office schedule and leave allowances</h3><p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">These rules apply to future attendance and leave requests.</p></div></div><button type="button" aria-label="Refresh office details" onClick={() => setRefreshKey((key) => key + 1)} className="grid size-9 place-items-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/[0.06]"><RefreshCw size={14} /></button></div>
-        <form onSubmit={saveSettings} className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3"><Field label="OFFICE NAME"><input className={`${fieldClass} mt-1.5 w-full`} value={settingsDraft.name} disabled={!canManage} maxLength={120} onChange={(event) => setSettingsDraft((current) => ({ ...current, name: event.target.value }))} /></Field><Field label="IANA TIMEZONE"><input className={`${fieldClass} mt-1.5 w-full`} value={settingsDraft.timeZone} disabled={!canManage} maxLength={64} onChange={(event) => setSettingsDraft((current) => ({ ...current, timeZone: event.target.value }))} placeholder="Asia/Kolkata" /></Field><div className="grid grid-cols-2 gap-3"><Field label="WORKDAY START"><input className={`${fieldClass} mt-1.5 w-full`} type="time" lang="en-US" value={settingsDraft.workDayStart} disabled={!canManage} onChange={(event) => setSettingsDraft((current) => ({ ...current, workDayStart: event.target.value }))} /></Field><Field label="WORKDAY END"><input className={`${fieldClass} mt-1.5 w-full`} type="time" lang="en-US" value={settingsDraft.workDayEnd} disabled={!canManage} onChange={(event) => setSettingsDraft((current) => ({ ...current, workDayEnd: event.target.value }))} /></Field></div><Field label="ANNUAL LEAVE · DAYS PER YEAR"><input className={`${fieldClass} mt-1.5 w-full`} type="number" min="0" max="366" value={settingsDraft.annualLeaveDays} disabled={!canManage} onChange={(event) => setSettingsDraft((current) => ({ ...current, annualLeaveDays: Number(event.target.value) }))} /></Field><Field label="SICK LEAVE · DAYS PER YEAR"><input className={`${fieldClass} mt-1.5 w-full`} type="number" min="0" max="366" value={settingsDraft.sickLeaveDays} disabled={!canManage} onChange={(event) => setSettingsDraft((current) => ({ ...current, sickLeaveDays: Number(event.target.value) }))} /></Field><fieldset className="md:col-span-2 xl:col-span-3"><legend className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">SCHEDULED WORK DAYS</legend><div className="mt-2 flex flex-wrap gap-2">{weekdays.map((day) => <label key={day.value} className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-[11px] ${settingsDraft.workingDays.includes(day.value) ? 'border-forest-300 bg-forest-50 text-forest-900 dark:border-forest-300/20 dark:bg-forest-300/10 dark:text-forest-200' : 'border-slate-200 text-slate-500 dark:border-white/10 dark:text-slate-400'} ${!canManage ? 'opacity-60' : ''}`}><input type="checkbox" className="size-3.5 accent-[#2f6b50]" disabled={!canManage} checked={settingsDraft.workingDays.includes(day.value)} onChange={(event) => setSettingsDraft((current) => ({ ...current, workingDays: event.target.checked ? [...current.workingDays, day.value].sort((a, b) => a - b) : current.workingDays.filter((value) => value !== day.value) }))} />{day.label}</label>)}</div></fieldset>{canManage && <div className="flex justify-end md:col-span-2 xl:col-span-3"><button type="submit" disabled={busy === 'settings'} className="inline-flex h-10 items-center gap-2 rounded-xl bg-forest-900 px-4 text-xs font-semibold text-white disabled:opacity-50 dark:bg-forest-300 dark:text-[#10221f]">{busy === 'settings' ? <LoaderCircle size={14} className="animate-spin" /> : <Save size={14} />}Save office rules</button></div>}</form>
+        <form onSubmit={saveSettings} className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3"><Field label="OFFICE NAME"><input className={`${fieldClass} mt-1.5 w-full`} value={settingsDraft.name} disabled={!canManage || Boolean(branchId)} maxLength={120} onChange={(event) => setSettingsDraft((current) => ({ ...current, name: event.target.value }))} /></Field><Field label="IANA TIMEZONE"><input className={`${fieldClass} mt-1.5 w-full`} value={settingsDraft.timeZone} disabled={!canManage} maxLength={64} onChange={(event) => setSettingsDraft((current) => ({ ...current, timeZone: event.target.value }))} placeholder="Asia/Kolkata" /></Field><div className="grid grid-cols-2 gap-3"><Field label="WORKDAY START"><input className={`${fieldClass} mt-1.5 w-full`} type="time" lang="en-US" value={settingsDraft.workDayStart} disabled={!canManage} onChange={(event) => setSettingsDraft((current) => ({ ...current, workDayStart: event.target.value }))} /></Field><Field label="WORKDAY END"><input className={`${fieldClass} mt-1.5 w-full`} type="time" lang="en-US" value={settingsDraft.workDayEnd} disabled={!canManage} onChange={(event) => setSettingsDraft((current) => ({ ...current, workDayEnd: event.target.value }))} /></Field></div><Field label="ANNUAL LEAVE · DAYS PER YEAR"><input className={`${fieldClass} mt-1.5 w-full`} type="number" min="0" max="366" value={settingsDraft.annualLeaveDays} disabled={!canManage} onChange={(event) => setSettingsDraft((current) => ({ ...current, annualLeaveDays: Number(event.target.value) }))} /></Field><Field label="SICK LEAVE · DAYS PER YEAR"><input className={`${fieldClass} mt-1.5 w-full`} type="number" min="0" max="366" value={settingsDraft.sickLeaveDays} disabled={!canManage} onChange={(event) => setSettingsDraft((current) => ({ ...current, sickLeaveDays: Number(event.target.value) }))} /></Field><fieldset className="md:col-span-2 xl:col-span-3"><legend className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">SCHEDULED WORK DAYS</legend><div className="mt-2 flex flex-wrap gap-2">{weekdays.map((day) => <label key={day.value} className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-[11px] ${settingsDraft.workingDays.includes(day.value) ? 'border-forest-300 bg-forest-50 text-forest-900 dark:border-forest-300/20 dark:bg-forest-300/10 dark:text-forest-200' : 'border-slate-200 text-slate-500 dark:border-white/10 dark:text-slate-400'} ${!canManage ? 'opacity-60' : ''}`}><input type="checkbox" className="size-3.5 accent-[#2f6b50]" disabled={!canManage} checked={settingsDraft.workingDays.includes(day.value)} onChange={(event) => setSettingsDraft((current) => ({ ...current, workingDays: event.target.checked ? [...current.workingDays, day.value].sort((a, b) => a - b) : current.workingDays.filter((value) => value !== day.value) }))} />{day.label}</label>)}</div></fieldset>{canManage && <div className="flex justify-end md:col-span-2 xl:col-span-3"><button type="submit" disabled={busy === 'settings'} className="inline-flex h-10 items-center gap-2 rounded-xl bg-forest-900 px-4 text-xs font-semibold text-white disabled:opacity-50 dark:bg-forest-300 dark:text-[#10221f]">{busy === 'settings' ? <LoaderCircle size={14} className="animate-spin" /> : <Save size={14} />}Save office rules</button></div>}</form>
         <p className="mt-4 border-t border-slate-100 pt-4 text-[10px] leading-5 text-slate-400 dark:border-white/[0.08]">Changes affect new check-ins and leave requests. Existing leave requests retain the working-day counts recorded when submitted.</p>
       </section>}
-      {tab === 'holidays' && <HolidaySection holidays={holidays} year={year} onYearChange={(value) => { if (value >= 2000 && value <= 2100) setYear(value); }} onDownload={downloadHolidayCalendar} canManage={canManage} draft={holidayDraft} setDraft={setHolidayDraft} editingId={holidayEditing} setEditingId={setHolidayEditing} onSave={saveHoliday} onEdit={(holiday) => { setHolidayEditing(holiday.id); setHolidayDraft({ date: holiday.date.slice(0, 10), name: holiday.name, description: holiday.description ?? '' }); }} onDelete={deleteHoliday} busy={busy === 'holiday'} />}
+      {tab === 'holidays' && <HolidaySection holidays={holidays} year={year} onYearChange={(value) => { if (value >= 2000 && value <= 2100) setYear(value); }} onDownload={downloadHolidayCalendar} canManage={canManage} draft={holidayDraft} setDraft={setHolidayDraft} editingId={holidayEditing} setEditingId={setHolidayEditing} onSave={saveHoliday} onEdit={(holiday) => { setBranchId(holiday.branchId ?? ''); setHolidayEditing(holiday.id); setHolidayDraft({ date: holiday.date.slice(0, 10), name: holiday.name, description: holiday.description ?? '' }); }} onDelete={deleteHoliday} busy={busy === 'holiday'} />}
       {tab === 'announcements' && <ContentSection kind="announcement" items={announcements} canManage={canManage} draft={contentDraft} setDraft={setContentDraft} editingId={contentEditing} setEditingId={setContentEditing} onSave={saveContent} onEdit={editContent} onDelete={deleteContent} onDownload={downloadAnnouncement} busy={busy === 'content'} />}
       {tab === 'policies' && <ContentSection kind="policy" items={policies} canManage={canManage} draft={contentDraft} setDraft={setContentDraft} editingId={contentEditing} setEditingId={setContentEditing} onSave={saveContent} onEdit={editContent} onDelete={deleteContent} busy={busy === 'content'} />}
     </>}

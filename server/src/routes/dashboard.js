@@ -3,6 +3,7 @@ import { prisma } from '../config/prisma.js';
 import { requireAuth } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../utils/http.js';
 import { branchIdForRequest } from '../utils/branchScope.js';
+import { effectiveOfficeRules } from '../utils/officeRules.js';
 
 const router = Router();
 const PAID_LEAVE_TYPES = ['ANNUAL', 'SICK'];
@@ -41,7 +42,11 @@ function balancesForYear(requests, year, office) {
 
 router.get('/', asyncHandler(async (req, res) => {
   const user = req.auth.user;
-  const office = await prisma.office.findUnique({ where: { id: user.officeId } });
+  const [officeRecord, userBranch] = await Promise.all([
+    prisma.office.findUnique({ where: { id: user.officeId } }),
+    prisma.branch.findUnique({ where: { id: user.branchId } }),
+  ]);
+  const office = effectiveOfficeRules(officeRecord, userBranch);
   if (!office) throw new HttpError(404, 'The office was not found.');
 
   const branchId = branchIdForRequest(user, req.query.branchId);
@@ -73,7 +78,7 @@ router.get('/', asyncHandler(async (req, res) => {
     }),
     prisma.leaveRequest.count({ where: { userId: user.id, status: 'PENDING' } }),
     prisma.notification.count({ where: { userId: user.id, readAt: null } }),
-    prisma.officeHoliday.findMany({ where: { officeId: office.id, date: today.date }, select: { name: true } }),
+    prisma.officeHoliday.findMany({ where: { officeId: office.id, date: today.date, OR: [{ branchId: null }, { branchId: user.branchId }] }, select: { name: true } }),
     prisma.officeAnnouncement.findMany({
       where: { officeId: office.id, publishedAt: { not: null }, OR: [{ expiresOn: null }, { expiresOn: { gte: today.date } }] },
       orderBy: { publishedAt: 'desc' }, take: 3,

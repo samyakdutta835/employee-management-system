@@ -91,7 +91,7 @@ function officeSettingsInput(body) {
 
 function validateHolidayFields(body, partial = false) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Provide holiday details.');
-  const allowed = new Set(['date', 'name', 'description']);
+  const allowed = new Set(['date', 'name', 'description', 'branchId']);
   const invalid = Object.keys(body).filter((key) => !allowed.has(key));
   if (invalid.length) throw new HttpError(400, `These holiday fields cannot be changed: ${invalid.join(', ')}.`);
   if (!partial && (!Object.hasOwn(body, 'date') || !Object.hasOwn(body, 'name'))) throw new HttpError(400, 'Provide a holiday date and name.');
@@ -108,6 +108,10 @@ function validateHolidayFields(body, partial = false) {
     const description = typeof body.description === 'string' ? body.description.trim() : '';
     if (description.length > 500) throw new HttpError(400, 'Holiday description must be 500 characters or fewer.');
     data.description = description || null;
+  }
+  if (Object.hasOwn(body, 'branchId')) {
+    if (body.branchId !== null && (typeof body.branchId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.branchId))) throw new HttpError(400, 'Choose a valid branch for this holiday.');
+    data.branchId = body.branchId;
   }
   return data;
 }
@@ -263,8 +267,15 @@ router.get('/holidays', asyncHandler(async (req, res) => {
   if (!office) throw new HttpError(404, 'The office was not found.');
   const year = Number(req.query.year ?? officeToday(office.timeZone).getUTCFullYear());
   if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new HttpError(400, 'Choose a calendar year between 2000 and 2100.');
+  let selectedBranchId = req.query.branchId || '';
+  if (req.auth.user.role !== 'PROPRIETOR') selectedBranchId = req.auth.user.branchId;
+  if (selectedBranchId) {
+    const branch = await prisma.branch.findFirst({ where: { id: selectedBranchId, officeId: req.auth.user.officeId }, select: { id: true } });
+    if (!branch) throw new HttpError(404, 'Branch was not found.');
+  }
   const holidays = await prisma.officeHoliday.findMany({
-    where: { officeId: req.auth.user.officeId, date: { gte: new Date(Date.UTC(year, 0, 1)), lt: new Date(Date.UTC(year + 1, 0, 1)) } },
+    where: { officeId: req.auth.user.officeId, date: { gte: new Date(Date.UTC(year, 0, 1)), lt: new Date(Date.UTC(year + 1, 0, 1)) }, ...(selectedBranchId ? { OR: [{ branchId: null }, { branchId: selectedBranchId }] } : {}) },
+    include: { branch: { select: { id: true, name: true } } },
     orderBy: { date: 'asc' },
   });
   res.setHeader('Cache-Control', 'no-store');
@@ -273,6 +284,10 @@ router.get('/holidays', asyncHandler(async (req, res) => {
 
 router.post('/holidays', requirePermission('MANAGE_OFFICE_SETTINGS'), asyncHandler(async (req, res) => {
   const data = validateHolidayFields(req.body);
+  if (data.branchId) {
+    const branch = await prisma.branch.findFirst({ where: { id: data.branchId, officeId: req.auth.user.officeId }, select: { id: true } });
+    if (!branch) throw new HttpError(400, 'Choose a branch in your office.');
+  }
   try {
     const holiday = await prisma.$transaction(async (tx) => {
       const created = await tx.officeHoliday.create({ data: { ...data, officeId: req.auth.user.officeId, createdById: req.auth.user.id } });
@@ -289,6 +304,10 @@ router.post('/holidays', requirePermission('MANAGE_OFFICE_SETTINGS'), asyncHandl
 router.patch('/holidays/:id', requirePermission('MANAGE_OFFICE_SETTINGS'), asyncHandler(async (req, res) => {
   requireRecordId(req.params.id);
   const data = validateHolidayFields(req.body, true);
+  if (data.branchId) {
+    const branch = await prisma.branch.findFirst({ where: { id: data.branchId, officeId: req.auth.user.officeId }, select: { id: true } });
+    if (!branch) throw new HttpError(400, 'Choose a branch in your office.');
+  }
   try {
     const holiday = await prisma.$transaction(async (tx) => {
       const existing = await tx.officeHoliday.findFirst({ where: { id: req.params.id, officeId: req.auth.user.officeId } });

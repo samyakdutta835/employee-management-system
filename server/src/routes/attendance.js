@@ -3,6 +3,7 @@ import { prisma } from '../config/prisma.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../utils/http.js';
 import { branchIdForRequest, branchRelationScope } from '../utils/branchScope.js';
+import { effectiveOfficeRules } from '../utils/officeRules.js';
 
 const router = Router();
 const EMPLOYEE_SELECT = { id: true, firstName: true, lastName: true, email: true, jobTitle: true, employeeCode: true, role: true, branch: { select: { id: true, code: true, name: true } } };
@@ -19,13 +20,12 @@ const ATTENDANCE_SELECT = {
 };
 
 router.use(requireAuth, asyncHandler(async (req, _res, next) => {
-  const offices = await prisma.$queryRaw`
-    SELECT "timeZone", "workingDays", "workDayStart", "workDayEnd"
-    FROM "Office"
-    WHERE "id" = ${req.auth.user.officeId}::uuid
-  `;
-  if (!offices.length) throw new HttpError(404, 'The office work schedule was not found.');
-  const office = offices[0];
+  const [officeRecord, branch] = await Promise.all([
+    prisma.office.findUnique({ where: { id: req.auth.user.officeId } }),
+    prisma.branch.findUnique({ where: { id: req.auth.user.branchId }, select: { timeZone: true, workingDays: true, workDayStart: true, workDayEnd: true, annualLeaveDays: true, sickLeaveDays: true } }),
+  ]);
+  if (!officeRecord || !branch) throw new HttpError(404, 'The office work schedule was not found.');
+  const office = effectiveOfficeRules(officeRecord, branch);
   req.attendanceOffice = {
     timeZone: office.timeZone,
     workingDays: office.workingDays.map(Number),
@@ -139,7 +139,7 @@ router.get('/me', asyncHandler(async (req, res) => {
     prisma.attendance.findFirst({ where: { userId: req.auth.user.id, checkOutAt: null }, orderBy: [{ workDate: 'desc' }, { checkInAt: 'desc' }], select: ATTENDANCE_SELECT }),
     prisma.attendance.count({ where }),
     prisma.attendance.findMany({ where, orderBy: [{ workDate: 'desc' }, { checkInAt: 'desc' }], skip: (page - 1) * pageSize, take: pageSize, select: ATTENDANCE_SELECT }),
-    prisma.officeHoliday.findUnique({ where: { officeId_date: { officeId: req.auth.user.officeId, date: today.workDate } }, select: { name: true } }),
+    prisma.officeHoliday.findFirst({ where: { officeId: req.auth.user.officeId, date: today.workDate, OR: [{ branchId: null }, { branchId: req.auth.user.branchId }] }, select: { name: true } }),
   ]);
 
   res.setHeader('Cache-Control', 'no-store');
@@ -161,7 +161,7 @@ router.post('/check-in', asyncHandler(async (req, res) => {
   const openRecord = await prisma.attendance.findFirst({ where: { userId: req.auth.user.id, checkOutAt: null }, select: { id: true } });
   if (openRecord) throw new HttpError(409, 'Check out of your current attendance record before starting another.', 'OPEN_ATTENDANCE_EXISTS');
   if (!office.workingDays.includes(today.weekday)) throw new HttpError(409, 'Today is not a scheduled office work day.', 'NON_WORKING_DAY');
-  const holiday = await prisma.officeHoliday.findUnique({ where: { officeId_date: { officeId: req.auth.user.officeId, date: today.workDate } }, select: { name: true } });
+  const holiday = await prisma.officeHoliday.findFirst({ where: { officeId: req.auth.user.officeId, date: today.workDate, OR: [{ branchId: null }, { branchId: req.auth.user.branchId }] }, select: { name: true } });
   if (holiday) throw new HttpError(409, `The office is closed for ${holiday.name}.`, 'OFFICE_HOLIDAY');
 
   try {

@@ -27,7 +27,7 @@ function query(values) {
 export const officeApi = {
   settings: () => request('/api/office/settings'),
   updateSettings: (values) => request('/api/office/settings', { method: 'PATCH', body: JSON.stringify(values) }),
-  holidays: (year) => request(`/api/office/holidays${query({ year })}`),
+  holidays: (year, branchId) => request(`/api/office/holidays${query({ year, branchId })}`),
   createHoliday: (values) => request('/api/office/holidays', { method: 'POST', body: JSON.stringify(values) }),
   updateHoliday: (id, values) => request(`/api/office/holidays/${id}`, { method: 'PATCH', body: JSON.stringify(values) }),
   deleteHoliday: (id) => request(`/api/office/holidays/${id}`, { method: 'DELETE' }),

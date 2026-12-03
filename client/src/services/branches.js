@@ -15,5 +15,7 @@ export const branchApi = {
   list: (signal) => request('/api/branches', { signal }),
   create: (branch) => request('/api/branches', { method: 'POST', body: JSON.stringify(branch) }),
   update: (id, branch) => request(`/api/branches/${id}`, { method: 'PATCH', body: JSON.stringify(branch) }),
+  settings: (id) => request(`/api/branches/${id}/settings`),
+  updateSettings: (id, settings) => request(`/api/branches/${id}/settings`, { method: 'PATCH', body: JSON.stringify(settings) }),
   assignEmployee: (employeeId, branchId) => request(`/api/branches/employees/${employeeId}/assignment`, { method: 'PATCH', body: JSON.stringify({ branchId }) }),
 };

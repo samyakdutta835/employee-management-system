@@ -17,6 +17,7 @@ const BRANCH_SELECT = {
   _count: { select: { employees: true } },
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const OFFICE_RULE_FIELDS = ['timeZone', 'workingDays', 'workDayStart', 'workDayEnd', 'annualLeaveDays', 'sickLeaveDays'];
 
 router.use(requireAuth);
 
@@ -54,6 +55,66 @@ function branchFields(body, partial = false) {
 function validId(id, label) {
   if (!UUID.test(id)) throw new HttpError(400, `${label} is invalid.`);
 }
+
+function branchSettingsInput(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Provide branch rules.');
+  const invalid = Object.keys(body).filter((field) => !OFFICE_RULE_FIELDS.includes(field));
+  if (invalid.length) throw new HttpError(400, `These branch rules cannot be changed: ${invalid.join(', ')}.`);
+  if (!Object.keys(body).length) throw new HttpError(400, 'Choose at least one branch rule to update.');
+  const data = {};
+  for (const field of OFFICE_RULE_FIELDS) {
+    if (!Object.hasOwn(body, field)) continue;
+    const value = body[field];
+    if (value === null) { data[field] = field === 'workingDays' ? [] : null; continue; }
+    if (field === 'timeZone') {
+      if (typeof value !== 'string' || value.length > 64) throw new HttpError(400, 'Choose a valid branch timezone.');
+      try { new Intl.DateTimeFormat('en-US', { timeZone: value }); } catch { throw new HttpError(400, 'Choose a valid branch timezone.'); }
+    } else if (field === 'workingDays') {
+      if (!Array.isArray(value) || !value.length || value.some((day) => !Number.isInteger(day) || day < 1 || day > 7) || new Set(value).size !== value.length || value.includes(4)) throw new HttpError(400, 'Choose unique scheduled weekdays; Thursday is always a weekly holiday.');
+      data[field] = [...value].sort((a, b) => a - b);
+      continue;
+    } else if (field === 'workDayStart' || field === 'workDayEnd') {
+      if (typeof value !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) throw new HttpError(400, `${field} must use 24-hour HH:MM format.`);
+    } else if (!Number.isInteger(value) || value < 0 || value > 366) throw new HttpError(400, `${field} must be between 0 and 366 days.`);
+    data[field] = value;
+  }
+  return data;
+}
+
+router.get('/:id/settings', asyncHandler(async (req, res, next) => {
+  if (!UUID.test(req.params.id)) return next();
+  const branch = await prisma.branch.findFirst({ where: { id: req.params.id, officeId: req.auth.user.officeId }, include: { office: true } });
+  if (!branch) throw new HttpError(404, 'Branch was not found.');
+  const effective = {
+    name: branch.office.name,
+    timeZone: branch.timeZone ?? branch.office.timeZone,
+    workingDays: branch.workingDays.length ? branch.workingDays : branch.office.workingDays,
+    workDayStart: branch.workDayStart ?? branch.office.workDayStart,
+    workDayEnd: branch.workDayEnd ?? branch.office.workDayEnd,
+    annualLeaveDays: branch.annualLeaveDays ?? branch.office.annualLeaveDays,
+    sickLeaveDays: branch.sickLeaveDays ?? branch.office.sickLeaveDays,
+  };
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ settings: effective, overrides: Object.fromEntries(OFFICE_RULE_FIELDS.map((field) => [field, field === 'workingDays' ? branch.workingDays.length > 0 : branch[field] !== null])), branch: { id: branch.id, name: branch.name } });
+}));
+
+router.patch('/:id/settings', requireRole('PROPRIETOR'), asyncHandler(async (req, res) => {
+  validId(req.params.id, 'Branch id');
+  const data = branchSettingsInput(req.body);
+  const [branch, office] = await Promise.all([
+    prisma.branch.findFirst({ where: { id: req.params.id, officeId: req.auth.user.officeId } }),
+    prisma.office.findUnique({ where: { id: req.auth.user.officeId } }),
+  ]);
+  if (!branch || !office) throw new HttpError(404, 'Branch was not found.');
+  const merged = { ...office, ...branch, ...data, workingDays: data.workingDays?.length ? data.workingDays : data.workingDays ? office.workingDays : branch.workingDays.length ? branch.workingDays : office.workingDays };
+  if (merged.workDayStart >= merged.workDayEnd) throw new HttpError(400, 'Workday start must be earlier than workday end.');
+  const updated = await prisma.$transaction(async (tx) => {
+    const result = await tx.branch.update({ where: { id: branch.id }, data, select: { id: true, name: true, timeZone: true, workingDays: true, workDayStart: true, workDayEnd: true, annualLeaveDays: true, sickLeaveDays: true } });
+    await tx.auditLog.create({ data: { actorId: req.auth.user.id, action: 'BRANCH_OFFICE_RULES_UPDATED', targetType: 'Branch', targetId: branch.id, details: { changedFields: Object.keys(data) } } });
+    return result;
+  });
+  res.json({ settings: { name: office.name, timeZone: updated.timeZone ?? office.timeZone, workingDays: updated.workingDays.length ? updated.workingDays : office.workingDays, workDayStart: updated.workDayStart ?? office.workDayStart, workDayEnd: updated.workDayEnd ?? office.workDayEnd, annualLeaveDays: updated.annualLeaveDays ?? office.annualLeaveDays, sickLeaveDays: updated.sickLeaveDays ?? office.sickLeaveDays }, branch: { id: updated.id, name: updated.name } });
+}));
 
 router.get('/', asyncHandler(async (req, res) => {
   const where = { officeId: req.auth.user.officeId };

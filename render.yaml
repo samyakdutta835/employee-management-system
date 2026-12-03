@@ -1,12 +1,12 @@
 services:
   - type: web
-    name: worklance-api
+    name: sctc-api
     runtime: node
     plan: free
     rootDir: server
-    buildCommand: npm ci --include=dev && npm run prisma:generate
+    buildCommand: npm ci --include=dev && npm run prisma:generate && npm run prisma:deploy
     startCommand: npm start
-    healthCheckPath: /api/health
+    healthCheckPath: /api/health/ready
     envVars:
       - key: NODE_ENV
         value: production
@@ -21,6 +21,12 @@ services:
       - key: EMAIL_FROM
         sync: false
       - key: OTP_PEPPER
+        sync: false
+      - key: MFA_ENCRYPTION_KEY
+        sync: false
+      - key: RATE_LIMIT_PEPPER
+        sync: false
+      - key: OPS_ALERT_WEBHOOK_URL
         sync: false
       - key: PROPRIETOR_SETUP_TOKEN
         sync: false

@@ -73,6 +73,7 @@ function serializeEntry(entry) {
     grossEarnings: amountText(earnings),
     totalDeductions: amountText(deductions),
     netPay: amountText(earnings.minus(deductions)),
+    payment: { status: entry.paymentStatus ?? 'PENDING', reference: entry.paymentReference ?? null, recordedAt: entry.paymentRecordedAt?.toISOString() ?? null },
     items: entry.items.map((item) => ({
       id: item.id,
       kind: item.kind,
@@ -92,6 +93,9 @@ function serializeRun(run, includeEntries = true) {
     periodEnd: run.periodEnd.toISOString().slice(0, 10),
     currency: run.currency.trim(),
     status: run.status,
+    createdBy: run.createdBy ? { id: run.createdBy.id, name: `${run.createdBy.firstName} ${run.createdBy.lastName}`.trim() } : undefined,
+    approvedBy: run.approvedBy ? { id: run.approvedBy.id, name: `${run.approvedBy.firstName} ${run.approvedBy.lastName}`.trim() } : null,
+    approvedAt: run.approvedAt?.toISOString() ?? null,
     finalizedAt: run.finalizedAt?.toISOString() ?? null,
     paidAt: run.paidAt?.toISOString() ?? null,
     createdAt: run.createdAt.toISOString(),
@@ -101,6 +105,8 @@ function serializeRun(run, includeEntries = true) {
 
 const runInclude = {
   branch: { select: { id: true, code: true, name: true } },
+  createdBy: { select: { id: true, firstName: true, lastName: true } },
+  approvedBy: { select: { id: true, firstName: true, lastName: true } },
   entries: { include: { items: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] } }, orderBy: { employeeName: 'asc' } },
 };
 
@@ -364,12 +370,24 @@ router.put('/compensation/:userId', manager, asyncHandler(async (req, res) => {
   if (!employee) throw new HttpError(404, 'Active employee was not found.');
 
   const profile = await prisma.$transaction(async (tx) => {
+    const previous = await tx.payrollProfile.findUnique({ where: { userId: employee.id }, include: { components: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] } } });
     const saved = await tx.payrollProfile.upsert({
       where: { userId: employee.id },
       create: { officeId: req.auth.user.officeId, userId: employee.id, monthlyBase: input.monthlyBase, createdById: req.auth.user.id },
       update: { monthlyBase: input.monthlyBase },
       select: { id: true },
     });
+    if (previous) {
+      await tx.payrollProfileHistory.create({ data: {
+        profileId: saved.id,
+        changedById: req.auth.user.id,
+        snapshot: {
+          monthlyBase: amountText(previous.monthlyBase),
+          components: previous.components.map((item) => ({ kind: item.kind, name: item.name, amount: amountText(item.amount), percentage: item.percentage == null ? null : amountText(item.percentage) })),
+          savedAt: previous.updatedAt.toISOString(),
+        },
+      } });
+    }
     await tx.payrollProfileComponent.deleteMany({ where: { profileId: saved.id } });
     if (input.components.length) {
       await tx.payrollProfileComponent.createMany({ data: input.components.map((item) => ({ ...item, profileId: saved.id })) });
@@ -385,6 +403,20 @@ router.put('/compensation/:userId', manager, asyncHandler(async (req, res) => {
   });
   res.setHeader('Cache-Control', 'no-store');
   res.json({ compensation: { monthlyBase: amountText(profile.monthlyBase), components: profile.components.map((item) => ({ kind: item.kind, name: item.name, amount: amountText(item.amount), percentage: item.percentage == null ? null : amountText(item.percentage) })), updatedAt: profile.updatedAt.toISOString() } });
+}));
+
+router.get('/compensation/:userId/history', manager, asyncHandler(async (req, res) => {
+  validId(req.params.userId, 'Employee id');
+  const profile = await prisma.payrollProfile.findFirst({
+    where: { userId: req.params.userId, officeId: req.auth.user.officeId, ...(req.auth.user.role === 'PROPRIETOR' ? {} : { user: { branchId: req.auth.user.branchId } }) },
+    select: { id: true, monthlyBase: true, updatedAt: true },
+  });
+  if (!profile) return res.json({ history: [] });
+  const history = await prisma.payrollProfileHistory.findMany({ where: { profileId: profile.id }, include: { changedBy: { select: { firstName: true, lastName: true } } }, orderBy: { createdAt: 'desc' }, take: 100 });
+  res.json({ history: [
+    { id: `current-${profile.id}`, snapshot: { monthlyBase: amountText(profile.monthlyBase) }, createdAt: profile.updatedAt.toISOString(), changedBy: 'Current' },
+    ...history.map((item) => ({ id: item.id, snapshot: item.snapshot, createdAt: item.createdAt.toISOString(), changedBy: `${item.changedBy.firstName} ${item.changedBy.lastName}`.trim() })),
+  ] });
 }));
 
 router.get('/runs', manager, asyncHandler(async (req, res) => {
@@ -593,11 +625,11 @@ router.post('/runs/:runId/reopen', manager, asyncHandler(async (req, res) => {
   validId(req.params.runId, 'Payroll run id');
   if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body) || Object.keys(req.body).length) throw new HttpError(400, 'No additional fields are accepted.');
   const run = await getVisibleRun(req.auth.user, req.params.runId);
-  if (!['FINALIZED', 'PAID'].includes(run.status)) throw new HttpError(409, 'Only finalized or paid payroll runs can be reopened.');
+  if (run.status !== 'FINALIZED') throw new HttpError(409, 'Only a finalized run can be reopened. Paid payroll cannot be changed; record a separate adjustment in the next run.', 'PAID_RUN_LOCKED');
   const reopened = await prisma.$transaction(async (tx) => {
     const changed = await tx.payrollRun.updateMany({
       where: { id: run.id, status: run.status },
-      data: { status: 'DRAFT', finalizedById: null, finalizedAt: null, paidById: null, paidAt: null },
+      data: { status: 'DRAFT', approvedById: null, approvedAt: null, finalizedById: null, finalizedAt: null },
     });
     if (!changed.count) throw new HttpError(409, 'This payroll run has already changed. Refresh and try again.');
     await tx.auditLog.create({ data: { actorId: req.auth.user.id, action: 'PAYROLL_RUN_REOPENED', targetType: 'PayrollRun', targetId: run.id, details: { previousStatus: run.status, previousFinalizedAt: run.finalizedAt?.toISOString() ?? null, previousPaidAt: run.paidAt?.toISOString() ?? null, previousPaidById: run.paidById, branchId: run.branchId, periodStart: run.periodStart.toISOString().slice(0, 10), employeeCount: run.entries.length } } });
@@ -606,12 +638,44 @@ router.post('/runs/:runId/reopen', manager, asyncHandler(async (req, res) => {
   res.json({ run: serializeRun(reopened) });
 }));
 
+router.post('/runs/:runId/submit', manager, asyncHandler(async (req, res) => {
+  validId(req.params.runId, 'Payroll run id');
+  const run = await getVisibleRun(req.auth.user, req.params.runId);
+  if (run.status !== 'DRAFT') throw new HttpError(409, 'Only a draft payroll run can be submitted for approval.');
+  if (!run.entries.length) throw new HttpError(409, 'A payroll run needs at least one employee.');
+  run.entries.forEach((entry) => assertNonNegativeNet(entry.items));
+  if (run.createdById === req.auth.user.id) {
+    // The creator is allowed to submit; a different payroll manager must approve it.
+  }
+  const updated = await prisma.$transaction(async (tx) => {
+    const changed = await tx.payrollRun.updateMany({ where: { id: run.id, status: 'DRAFT' }, data: { status: 'PENDING_APPROVAL' } });
+    if (!changed.count) throw new HttpError(409, 'This payroll run has already changed. Refresh and try again.');
+    await tx.auditLog.create({ data: { actorId: req.auth.user.id, action: 'PAYROLL_RUN_SUBMITTED', targetType: 'PayrollRun', targetId: run.id, details: { branchId: run.branchId, periodStart: run.periodStart.toISOString().slice(0, 10), employeeCount: run.entries.length } } });
+    return tx.payrollRun.findUnique({ where: { id: run.id }, include: runInclude });
+  });
+  res.json({ run: serializeRun(updated) });
+}));
+
+router.post('/runs/:runId/approve', manager, asyncHandler(async (req, res) => {
+  validId(req.params.runId, 'Payroll run id');
+  const run = await getVisibleRun(req.auth.user, req.params.runId);
+  if (run.status !== 'PENDING_APPROVAL') throw new HttpError(409, 'Only a submitted payroll run can be approved.');
+  if (run.createdById === req.auth.user.id) throw new HttpError(403, 'A different payroll manager must approve the run you created.', 'PAYROLL_SELF_APPROVAL_BLOCKED');
+  const updated = await prisma.$transaction(async (tx) => {
+    const changed = await tx.payrollRun.updateMany({ where: { id: run.id, status: 'PENDING_APPROVAL', createdById: { not: req.auth.user.id } }, data: { status: 'APPROVED', approvedById: req.auth.user.id, approvedAt: new Date() } });
+    if (!changed.count) throw new HttpError(409, 'This payroll run has already changed. Refresh and try again.');
+    await tx.auditLog.create({ data: { actorId: req.auth.user.id, action: 'PAYROLL_RUN_APPROVED', targetType: 'PayrollRun', targetId: run.id, details: { branchId: run.branchId, periodStart: run.periodStart.toISOString().slice(0, 10), employeeCount: run.entries.length } } });
+    return tx.payrollRun.findUnique({ where: { id: run.id }, include: runInclude });
+  });
+  res.json({ run: serializeRun(updated) });
+}));
+
 router.post('/runs/:runId/finalize', manager, asyncHandler(async (req, res) => {
   validId(req.params.runId, 'Payroll run id');
   const run = await getVisibleRun(req.auth.user, req.params.runId);
-  if (run.status !== 'DRAFT') throw new HttpError(409, 'Only draft payroll runs can be finalized.');
+  if (run.status !== 'APPROVED') throw new HttpError(409, 'The payroll run must be approved by a different payroll manager before it can be finalized.', 'PAYROLL_APPROVAL_REQUIRED');
   const finalized = await prisma.$transaction(async (tx) => {
-    const changed = await tx.payrollRun.updateMany({ where: { id: run.id, status: 'DRAFT' }, data: { status: 'FINALIZED', finalizedById: req.auth.user.id, finalizedAt: new Date() } });
+    const changed = await tx.payrollRun.updateMany({ where: { id: run.id, status: 'APPROVED' }, data: { status: 'FINALIZED', finalizedById: req.auth.user.id, finalizedAt: new Date() } });
     if (!changed.count) throw new HttpError(409, 'This payroll run has already changed. Refresh and try again.');
     const current = await tx.payrollRun.findUnique({ where: { id: run.id }, include: runInclude });
     if (!current?.entries.length) throw new HttpError(409, 'A payroll run needs at least one employee.');
@@ -622,10 +686,57 @@ router.post('/runs/:runId/finalize', manager, asyncHandler(async (req, res) => {
   res.json({ run: serializeRun(finalized) });
 }));
 
+function csvCell(value) {
+  const valueText = String(value ?? '');
+  const safeText = /^[\s\u0000-\u001f]*[=+@-]/.test(valueText) ? `'${valueText}` : valueText;
+  return `"${safeText.replaceAll('"', '""')}"`;
+}
+
+router.get('/runs/:runId/payment-advice.csv', manager, asyncHandler(async (req, res) => {
+  validId(req.params.runId, 'Payroll run id');
+  const run = await getVisibleRun(req.auth.user, req.params.runId);
+  if (!['FINALIZED', 'PAID'].includes(run.status)) throw new HttpError(409, 'Submit and finalize the run before exporting its payment advice.');
+  const lines = [
+    ['Period', run.periodStart.toISOString().slice(0, 7)],
+    ['Branch', run.branch.name],
+    [],
+    ['Employee code', 'Employee name', 'Net pay (INR)', 'Payment status', 'Payment reference'],
+    ...run.entries.map((entry) => [entry.employeeCode ?? '', entry.employeeName, amountText(entry.netPay), entry.paymentStatus, entry.paymentReference ?? '']),
+  ].map((row) => row.map(csvCell).join(',')).join('\r\n');
+  const branchSlug = run.branch.code.toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="sctc-payment-advice-${branchSlug}-${run.periodStart.toISOString().slice(0, 7)}.csv"`);
+  res.send(`\uFEFF${lines}`);
+}));
+
+router.patch('/runs/:runId/entries/:entryId/payment', manager, asyncHandler(async (req, res) => {
+  validId(req.params.runId, 'Payroll run id');
+  validId(req.params.entryId, 'Payroll entry id');
+  const allowed = ['status', 'reference'];
+  if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body) || Object.keys(req.body).some((field) => !allowed.includes(field))) throw new HttpError(400, 'Provide a payment status and optional reference.');
+  if (!['PENDING', 'PAID', 'FAILED'].includes(req.body.status)) throw new HttpError(400, 'Choose pending, paid, or failed.');
+  const reference = typeof req.body.reference === 'string' ? req.body.reference.trim() || null : null;
+  if (reference?.length > 120) throw new HttpError(400, 'Payment reference must be 120 characters or fewer.');
+  if (req.body.status === 'PAID' && !reference) throw new HttpError(400, 'Add a bank transaction or payment reference before marking this employee paid.');
+  const run = await getVisibleRun(req.auth.user, req.params.runId);
+  if (run.status !== 'FINALIZED') throw new HttpError(409, 'Reconciliation is available only after payroll is finalized.');
+  const entry = run.entries.find((item) => item.id === req.params.entryId);
+  if (!entry) throw new HttpError(404, 'Payroll entry was not found in this run.');
+  const updated = await prisma.$transaction(async (tx) => {
+    const changed = await tx.payrollEntry.updateMany({ where: { id: entry.id, payrollRunId: run.id, payrollRun: { status: 'FINALIZED' } }, data: { paymentStatus: req.body.status, paymentReference: reference, paymentRecordedAt: req.body.status === 'PENDING' ? null : new Date(), paymentRecordedById: req.body.status === 'PENDING' ? null : req.auth.user.id } });
+    if (!changed.count) throw new HttpError(409, 'The run has changed. Refresh and try again.');
+    await tx.auditLog.create({ data: { actorId: req.auth.user.id, action: 'PAYROLL_PAYMENT_RECONCILED', targetType: 'PayrollEntry', targetId: entry.id, details: { runId: run.id, status: req.body.status, hasReference: Boolean(reference), branchId: run.branch.id } } });
+    return tx.payrollRun.findUnique({ where: { id: run.id }, include: runInclude });
+  });
+  res.json({ run: serializeRun(updated) });
+}));
+
 router.post('/runs/:runId/mark-paid', manager, asyncHandler(async (req, res) => {
   validId(req.params.runId, 'Payroll run id');
   const run = await getVisibleRun(req.auth.user, req.params.runId);
   if (run.status !== 'FINALIZED') throw new HttpError(409, 'Only finalized payroll runs can be marked paid.');
+  if (!run.entries.length || run.entries.some((entry) => entry.paymentStatus !== 'PAID')) throw new HttpError(409, 'Record every employee payment as paid before closing this run.', 'PAYROLL_RECONCILIATION_INCOMPLETE');
   const paid = await prisma.$transaction(async (tx) => {
     const changed = await tx.payrollRun.updateMany({ where: { id: run.id, status: 'FINALIZED' }, data: { status: 'PAID', paidById: req.auth.user.id, paidAt: new Date() } });
     if (!changed.count) throw new HttpError(409, 'This payroll run has already changed. Refresh and try again.');

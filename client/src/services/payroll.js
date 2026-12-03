@@ -47,4 +47,13 @@ export const payrollApi = {
   reopen: (runId) => request(`/api/payroll/runs/${runId}/reopen`, json('POST', {})),
   finalize: (runId) => request(`/api/payroll/runs/${runId}/finalize`, json('POST', {})),
   markPaid: (runId) => request(`/api/payroll/runs/${runId}/mark-paid`, json('POST', {})),
+  submit: (runId) => request(`/api/payroll/runs/${runId}/submit`, json('POST', {})),
+  approve: (runId) => request(`/api/payroll/runs/${runId}/approve`, json('POST', {})),
+  reconcile: (runId, entryId, payment) => request(`/api/payroll/runs/${runId}/entries/${entryId}/payment`, { method: 'PATCH', body: JSON.stringify(payment) }),
+  async downloadPaymentAdvice(runId) {
+    const response = await fetch(`${configuredBaseUrl}/api/payroll/runs/${runId}/payment-advice.csv`, { credentials: 'include' });
+    if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || `Export failed (${response.status})`); }
+    return { blob: await response.blob(), filename: response.headers.get('content-disposition')?.match(/filename="?([^";]+)"?/i)?.[1] };
+  },
+  compensationHistory: (userId) => request(`/api/payroll/compensation/${userId}/history`),
 };

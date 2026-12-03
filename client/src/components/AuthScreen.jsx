@@ -47,6 +47,7 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
   const [mode, setMode] = useState(setupAvailable ? 'setup' : 'login');
   const [pendingEmail, setPendingEmail] = useState('');
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', emailOtp: '', phone: '', jobTitle: '', gender: '', dateOfBirth: '', password: '', confirmPassword: '', setupToken: '' });
+  const [mfaChallenge, setMfaChallenge] = useState('');
   const [signupOtpRequested, setSignupOtpRequested] = useState(false);
   const [forgotOtpRequested, setForgotOtpRequested] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -76,6 +77,7 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
     setPendingEmail('');
     setSignupOtpRequested(false);
     setForgotOtpRequested(false);
+    setMfaChallenge('');
     setForm((current) => ({ ...current, emailOtp: '', password: '', confirmPassword: '' }));
     setShowPassword(false);
     setShowConfirmPassword(false);
@@ -126,8 +128,16 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
           setPendingEmail(form.email.trim());
         }
       } else {
-        const { user } = await authApi.login({ email: form.email, password: form.password });
-        onAuthenticated(user);
+        const result = mfaChallenge
+          ? await authApi.verifyMfa(mfaChallenge, form.emailOtp)
+          : await authApi.login({ email: form.email, password: form.password });
+        if (result.mfaRequired) {
+          setMfaChallenge(result.challengeToken);
+          setForm((current) => ({ ...current, emailOtp: '' }));
+          setNotice('Enter the six-digit code from your authenticator app.');
+          return;
+        }
+        onAuthenticated(result.user);
       }
     } catch (requestError) {
       setError(requestError.message);
@@ -151,13 +161,13 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
     }
   }
 
-  const title = isSetup ? 'Set up your workspace' : isSignup ? signupOtpRequested ? 'Verify your email' : 'Request an employee account' : isForgot ? isReset ? 'Choose a new password' : 'Reset your password' : 'Welcome back';
+  const title = isSetup ? 'Set up your workspace' : isSignup ? signupOtpRequested ? 'Verify your email' : 'Request an employee account' : isForgot ? isReset ? 'Choose a new password' : 'Reset your password' : mfaChallenge ? 'Verify your identity' : 'Welcome back';
   const intro = isSetup
     ? 'Create the first proprietor account for your office.'
     : isSignup
       ? signupOtpRequested ? 'Enter the six-digit code sent to your email to submit your account request.' : 'Verify your email before sending an account request to the proprietor.'
       : isForgot ? isReset ? 'Enter the six-digit code sent to your email, then choose a new password.' : 'Enter your work email and we’ll send a reset code if an active account matches.'
-          : 'Sign in to continue to your SCTC workspace.';
+          : mfaChallenge ? 'Enter the current code from your authenticator app, or an unused recovery code.' : 'Sign in to continue to your SCTC workspace.';
 
   return (
     <main className="app-shell auth-screen grid min-h-screen place-items-center px-4 py-10 text-slate-900 antialiased dark:text-slate-100 sm:px-6">
@@ -191,17 +201,19 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
               {isSetup && <div className="rounded-xl border border-copper-300/60 bg-copper-50/50 p-3.5 text-xs leading-5 text-slate-600 dark:border-copper-300/15 dark:bg-copper-300/[0.05] dark:text-slate-300"><div className="flex items-center gap-2 font-semibold text-slate-800 dark:text-white"><KeyRound size={14} /> Setup key required</div><p className="mt-1.5">Copy <code className="rounded bg-black/[0.05] px-1 dark:bg-white/10">PROPRIETOR_SETUP_TOKEN</code> from your private <code className="rounded bg-black/[0.05] px-1 dark:bg-white/10">server/.env</code> file.</p></div>}
               {(isSetup || isSignup) && <div className="grid gap-3 sm:grid-cols-2"><Field label="First name" name="firstName" autoComplete="given-name" maxLength={80} value={form.firstName} onChange={setField} required /><Field label="Last name" name="lastName" autoComplete="family-name" maxLength={80} value={form.lastName} onChange={setField} required /></div>}
               {isSetup && <Field label="Proprietor setup key" name="setupToken" type="password" autoComplete="off" value={form.setupToken} onChange={setField} required />}
-              {(isSetup || isSignup || isForgot || mode === 'login') && <Field label="Work email" name="email" type="email" autoComplete="email" maxLength={320} value={form.email} onChange={setField} required />}
+              {(isSetup || isSignup || isForgot || mode === 'login') && !mfaChallenge && <Field label="Work email" name="email" type="email" autoComplete="email" maxLength={320} value={form.email} onChange={setField} required />}
               {isSignup && <div className="grid gap-3 sm:grid-cols-2"><Field label="Job title (optional)" name="jobTitle" maxLength={100} value={form.jobTitle} onChange={setField} /><Field label="Phone (optional)" name="phone" type="tel" maxLength={32} autoComplete="tel" value={form.phone} onChange={setField} /></div>}
               {isSignup && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">Gender<select className={`${inputClass} mt-1.5`} name="gender" value={form.gender} onChange={setField} required><option value="">Select gender</option><option value="WOMAN">Woman</option><option value="MAN">Man</option><option value="NON_BINARY">Non-binary</option><option value="SELF_DESCRIBED">Self-described</option><option value="PREFER_NOT_TO_SAY">Prefer not to say</option></select></label><Field label="Date of birth" name="dateOfBirth" type="date" max={new Date().toISOString().slice(0, 10)} value={form.dateOfBirth} onChange={setField} required /></div>}
               {(isSignup && signupOtpRequested || isReset) && <div><Field label="Six-digit email verification code" name="emailOtp" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" value={form.emailOtp} onChange={setField} required /><button type="button" disabled={loading} onClick={resendOtp} className="mt-2 text-xs font-semibold text-forest-900 hover:underline disabled:opacity-50 dark:text-forest-200">Resend verification code</button></div>}
-              {(!isForgot || isReset) && (isSetup || isSignup || isReset || mode === 'login') && <PasswordField label={isReset ? 'New password' : 'Password'} id="auth-password" name="password" autoComplete={isSignup || isSetup || isReset ? 'new-password' : 'current-password'} minLength={8} maxLength={128} pattern={isSignup || isSetup || isReset ? newPasswordPattern : undefined} title={isSignup || isSetup || isReset ? 'Use at least 8 characters, including one uppercase letter and one special character.' : undefined} value={form.password} onChange={setField} required showPassword={showPassword} onToggle={() => setShowPassword((visible) => !visible)} />}
+              {(isSignup && signupOtpRequested || isReset) && <div><Field label="Six-digit email verification code" name="emailOtp" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" value={form.emailOtp} onChange={setField} required /><button type="button" disabled={loading} onClick={resendOtp} className="mt-2 text-xs font-semibold text-forest-900 hover:underline disabled:opacity-50 dark:text-forest-200">Resend verification code</button></div>}
+              {mfaChallenge && <Field label="Authenticator or recovery code" name="emailOtp" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={16} value={form.emailOtp} onChange={setField} required />}
+              {(!isForgot || isReset) && (isSetup || isSignup || isReset || (mode === 'login' && !mfaChallenge)) && <PasswordField label={isReset ? 'New password' : 'Password'} id="auth-password" name="password" autoComplete={isSignup || isSetup || isReset ? 'new-password' : 'current-password'} minLength={8} maxLength={128} pattern={isSignup || isSetup || isReset ? newPasswordPattern : undefined} title={isSignup || isSetup || isReset ? 'Use at least 8 characters, including one uppercase letter and one special character.' : undefined} value={form.password} onChange={setField} required showPassword={showPassword} onToggle={() => setShowPassword((visible) => !visible)} />}
               {isReset && <PasswordField label="Confirm new password" id="auth-password-confirm" name="confirmPassword" autoComplete="new-password" minLength={8} maxLength={128} pattern={newPasswordPattern} title="Use at least 8 characters, including one uppercase letter and one special character." value={form.confirmPassword} onChange={setField} required showPassword={showConfirmPassword} onToggle={() => setShowConfirmPassword((visible) => !visible)} />}
               {(isSignup || isSetup || isReset) && <p className="-mt-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">Use at least 8 characters, including one uppercase letter and one special character. Your password is securely hashed before it is stored.</p>}
               {mode === 'login' && <div className="-mt-2 flex justify-end"><button type="button" onClick={() => changeMode('forgot')} className="text-xs font-semibold text-forest-900 hover:underline dark:text-forest-200">Forgot password?</button></div>}
               {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs leading-5 text-rose-700 dark:border-rose-300/15 dark:bg-rose-300/[0.06] dark:text-rose-200">{error}</p>}
               {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-xs leading-5 text-emerald-800 dark:border-emerald-300/15 dark:bg-emerald-300/[0.06] dark:text-emerald-200">{notice}</p>}
-              <button type="submit" disabled={loading} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest-900 px-4 text-sm font-semibold text-white shadow-md shadow-forest-900/15 transition hover:bg-forest-950 disabled:cursor-wait disabled:opacity-60 dark:bg-forest-300 dark:text-[#10221f] dark:hover:bg-forest-200">{loading ? 'Please wait…' : isSetup ? 'Create proprietor account' : isSignup ? signupOtpRequested ? 'Verify email & send request' : 'Send verification code' : isForgot ? isReset ? 'Save new password' : 'Send reset code' : 'Sign in'} <ArrowRight size={15} /></button>
+              <button type="submit" disabled={loading} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest-900 px-4 text-sm font-semibold text-white shadow-md shadow-forest-900/15 transition hover:bg-forest-950 disabled:cursor-wait disabled:opacity-60 dark:bg-forest-300 dark:text-[#10221f] dark:hover:bg-forest-200">{loading ? 'Please wait…' : isSetup ? 'Create proprietor account' : isSignup ? signupOtpRequested ? 'Verify email & send request' : 'Send verification code' : isForgot ? isReset ? 'Save new password' : 'Send reset code' : mfaChallenge ? 'Verify and sign in' : 'Sign in'} <ArrowRight size={15} /></button>
             </form>
 
             {(isForgot || isReset) && <div className="mt-6 border-t border-slate-100 pt-5 text-center text-xs text-slate-500 dark:border-white/10 dark:text-slate-400"><button type="button" onClick={() => changeMode('login')} className="font-semibold text-forest-900 hover:underline dark:text-forest-200">Back to sign in</button></div>}

@@ -4,6 +4,7 @@ import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../utils/http.js';
 import { notifyUsers, officeReviewers } from '../services/notifications.js';
 import { branchIdForRequest, branchRelationScope } from '../utils/branchScope.js';
+import { effectiveOfficeRules } from '../utils/officeRules.js';
 
 const router = Router();
 const LEAVE_TYPES = ['ANNUAL', 'SICK', 'UNPAID', 'OTHER'];
@@ -26,13 +27,12 @@ const REQUEST_SELECT = {
 };
 
 router.use(requireAuth, asyncHandler(async (req, _res, next) => {
-  const offices = await prisma.$queryRaw`
-    SELECT "timeZone", "workingDays", "annualLeaveDays", "sickLeaveDays"
-    FROM "Office"
-    WHERE "id" = ${req.auth.user.officeId}::uuid
-  `;
-  if (!offices.length) throw new HttpError(404, 'The office leave policy was not found.');
-  const office = offices[0];
+  const [officeRecord, branch] = await Promise.all([
+    prisma.office.findUnique({ where: { id: req.auth.user.officeId } }),
+    prisma.branch.findUnique({ where: { id: req.auth.user.branchId }, select: { timeZone: true, workingDays: true, workDayStart: true, workDayEnd: true, annualLeaveDays: true, sickLeaveDays: true } }),
+  ]);
+  if (!officeRecord || !branch) throw new HttpError(404, 'The office leave policy was not found.');
+  const office = effectiveOfficeRules(officeRecord, branch);
   req.leaveOffice = {
     timeZone: office.timeZone,
     workingDays: office.workingDays.map(Number),
@@ -164,14 +164,14 @@ async function balanceForYear(userId, year, office) {
   });
 }
 
-async function validateRequest(body, office, officeId) {
+async function validateRequest(body, office, officeId, branchId) {
   if (!LEAVE_TYPES.includes(body?.type)) throw new HttpError(400, 'Choose a valid leave type.');
   const startDate = parseDate(body.startDate, 'Start date');
   const endDate = parseDate(body.endDate, 'End date');
   if (endDate < startDate) throw new HttpError(400, 'The end date must be on or after the start date.');
   if ((endDate.getTime() - startDate.getTime()) / 86_400_000 > 366) throw new HttpError(400, 'A leave request cannot span more than one year.');
   const holidayRows = await prisma.officeHoliday.findMany({
-    where: { officeId, date: { gte: startDate, lte: endDate } },
+    where: { officeId, date: { gte: startDate, lte: endDate }, OR: [{ branchId: null }, { branchId }] },
     select: { date: true },
   });
   office.holidays = new Set(holidayRows.map((holiday) => dateKey(holiday.date)));
@@ -201,7 +201,7 @@ router.get('/me', asyncHandler(async (req, res) => {
 }));
 
 router.post('/requests', asyncHandler(async (req, res) => {
-  const request = await validateRequest(req.body, req.leaveOffice, req.auth.user.officeId);
+  const request = await validateRequest(req.body, req.leaveOffice, req.auth.user.officeId, req.auth.user.branchId);
   const { days, daysByYear: requestDaysByYear, ...requestData } = request;
   const result = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${req.auth.user.id}::uuid FOR UPDATE`;
