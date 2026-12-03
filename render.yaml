@@ -20,6 +20,8 @@ services:
         sync: false
       - key: EMAIL_FROM
         sync: false
+      - key: OTP_PEPPER
+        sync: false
       - key: PROPRIETOR_SETUP_TOKEN
         sync: false
       - key: COOKIE_SAME_SITE

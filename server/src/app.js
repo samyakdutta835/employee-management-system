@@ -79,7 +79,12 @@ app.use((error, _req, res, _next) => {
   }
   const status = Number.isInteger(error.status) ? error.status : 500;
   if (status >= 500) console.error('API request failed:', { name: error.name, code: error.code });
-  res.status(status).json({ error: status >= 500 ? 'Something went wrong. Please try again.' : error.message, ...(error.code ? { code: error.code } : {}) });
+  const safeMessage = error.code === 'EMAIL_NOT_CONFIGURED'
+    ? error.message
+    : error.code === 'EMAIL_DELIVERY_FAILED'
+      ? 'Resend could not deliver the email. Check that the sender is verified and review the Resend email logs.'
+    : status >= 500 ? 'Something went wrong. Please try again.' : error.message;
+  res.status(status).json({ error: safeMessage, ...(error.code ? { code: error.code } : {}) });
 });
 
 export default app;

@@ -87,6 +87,10 @@ function getPatch(body, allowedFields) {
       data.phone = null;
       continue;
     }
+    if (key === 'dutyBreakStart' && (value === null || value === '')) {
+      data.dutyBreakStart = null;
+      continue;
+    }
     if ((key === 'jobTitle' || key === 'employeeCode') && (value === null || value === '')) {
       data[key] = null;
       continue;

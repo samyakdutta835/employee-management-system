@@ -152,7 +152,7 @@ This ZIP is a starter scaffold, not a completed or production-ready system. We w
 
 ## Account security notes
 
-- Sign-in includes password recovery with single-use reset links that expire after 30 minutes. Completing a reset revokes the account's active sessions.
-- Production email delivery uses Resend. Configure `RESEND_API_KEY` and `EMAIL_FROM` with a verified sender, then set `CLIENT_URL` to the deployed frontend origin.
-- In local development without Resend credentials, the forgot-password response provides a development-only reset link for testing. That link is never returned in production.
-- Apply the password reset schema migration with `cd server`, `npm run prisma:generate`, and `npm run prisma:deploy`.
+- Employee account requests require a single-use six-digit email verification code. Password recovery also requires a six-digit code; codes expire after 10 minutes, allow at most five attempts, and completing a reset revokes the account's active sessions.
+- Production email delivery uses Resend. Configure `RESEND_API_KEY` and `EMAIL_FROM` with a verified sender, and set `OTP_PEPPER` to a private random value of at least 32 characters. Keep the pepper stable so outstanding codes remain verifiable.
+- Configure Resend locally as well as in production. The app does not expose OTPs in its API responses or interface.
+- Apply the email OTP schema migration with `cd server`, `npm run prisma:generate`, and `npm run prisma:deploy`.

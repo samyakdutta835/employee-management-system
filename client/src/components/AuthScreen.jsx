@@ -44,31 +44,39 @@ function PendingNotice({ email, onBack }) {
 }
 
 export default function AuthScreen({ setupAvailable, officeName, onAuthenticated }) {
-  const initialResetToken = new URLSearchParams(window.location.search).get('resetToken') || '';
-  const [mode, setMode] = useState(initialResetToken ? 'reset' : setupAvailable ? 'setup' : 'login');
-  const [resetToken, setResetToken] = useState(initialResetToken);
+  const [mode, setMode] = useState(setupAvailable ? 'setup' : 'login');
   const [pendingEmail, setPendingEmail] = useState('');
-  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', phone: '', jobTitle: '', gender: '', dateOfBirth: '', password: '', confirmPassword: '', setupToken: '' });
+  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', emailOtp: '', phone: '', jobTitle: '', gender: '', dateOfBirth: '', password: '', confirmPassword: '', setupToken: '' });
+  const [signupOtpRequested, setSignupOtpRequested] = useState(false);
+  const [forgotOtpRequested, setForgotOtpRequested] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [developmentResetUrl, setDevelopmentResetUrl] = useState('');
   const [loading, setLoading] = useState(false);
   const isSignup = mode === 'signup';
   const isSetup = mode === 'setup';
   const isForgot = mode === 'forgot';
-  const isReset = mode === 'reset';
+  const isReset = isForgot && forgotOtpRequested;
 
   function setField(event) {
-    setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
+    const { name, value } = event.target;
+    setForm((current) => ({ ...current, [name]: value }));
+    if (name === 'email') {
+      setSignupOtpRequested(false);
+      setForgotOtpRequested(false);
+      setForm((current) => ({ ...current, emailOtp: '' }));
+      setNotice('');
+    }
   }
 
   function changeMode(nextMode) {
     setError('');
     setNotice('');
-    setDevelopmentResetUrl('');
     setPendingEmail('');
+    setSignupOtpRequested(false);
+    setForgotOtpRequested(false);
+    setForm((current) => ({ ...current, emailOtp: '', password: '', confirmPassword: '' }));
     setShowPassword(false);
     setShowConfirmPassword(false);
     setMode(nextMode);
@@ -88,30 +96,35 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
           password: form.password,
         });
         onAuthenticated(user);
-      } else if (isForgot) {
+      } else if (isForgot && !forgotOtpRequested) {
         const result = await authApi.forgotPassword({ email: form.email });
+        setForgotOtpRequested(true);
         setNotice(result.message);
-        setDevelopmentResetUrl(result.developmentResetUrl || '');
       } else if (isReset) {
         if (form.password !== form.confirmPassword) throw new Error('The passwords do not match.');
-        const result = await authApi.resetPassword({ token: resetToken, password: form.password });
-        window.history.replaceState({}, '', `${window.location.pathname}${window.location.hash}`);
-        setResetToken('');
-        setForm((current) => ({ ...current, password: '', confirmPassword: '' }));
+        const result = await authApi.resetPassword({ email: form.email, otp: form.emailOtp, password: form.password });
+        setForm((current) => ({ ...current, emailOtp: '', password: '', confirmPassword: '' }));
         setNotice(result.message);
         setMode('login');
       } else if (isSignup) {
-        await authApi.signup({
-          firstName: form.firstName,
-          lastName: form.lastName,
-          email: form.email,
-          phone: form.phone,
-          jobTitle: form.jobTitle,
-          gender: form.gender,
-          dateOfBirth: form.dateOfBirth,
-          password: form.password,
-        });
-        setPendingEmail(form.email.trim());
+        if (!signupOtpRequested) {
+          const result = await authApi.requestEmailOtp({ email: form.email, purpose: 'SIGNUP' });
+          setSignupOtpRequested(true);
+          setNotice(result.message);
+        } else {
+          await authApi.signup({
+            firstName: form.firstName,
+            lastName: form.lastName,
+            email: form.email,
+            emailOtp: form.emailOtp,
+            phone: form.phone,
+            jobTitle: form.jobTitle,
+            gender: form.gender,
+            dateOfBirth: form.dateOfBirth,
+            password: form.password,
+          });
+          setPendingEmail(form.email.trim());
+        }
       } else {
         const { user } = await authApi.login({ email: form.email, password: form.password });
         onAuthenticated(user);
@@ -123,13 +136,27 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
     }
   }
 
-  const title = isSetup ? 'Set up your workspace' : isSignup ? 'Request an employee account' : isForgot ? 'Reset your password' : isReset ? 'Choose a new password' : 'Welcome back';
+  async function resendOtp() {
+    setError('');
+    setLoading(true);
+    try {
+      const result = isSignup
+        ? await authApi.requestEmailOtp({ email: form.email, purpose: 'SIGNUP' })
+        : await authApi.forgotPassword({ email: form.email });
+      setNotice(result.message);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const title = isSetup ? 'Set up your workspace' : isSignup ? signupOtpRequested ? 'Verify your email' : 'Request an employee account' : isForgot ? isReset ? 'Choose a new password' : 'Reset your password' : 'Welcome back';
   const intro = isSetup
     ? 'Create the first proprietor account for your office.'
     : isSignup
-      ? 'Your request will be sent to the proprietor for approval.'
-      : isForgot ? 'Enter your work email and we’ll send reset instructions if an active account matches.'
-        : isReset ? 'Choose a new password for your SCTC account.'
+      ? signupOtpRequested ? 'Enter the six-digit code sent to your email to submit your account request.' : 'Verify your email before sending an account request to the proprietor.'
+      : isForgot ? isReset ? 'Enter the six-digit code sent to your email, then choose a new password.' : 'Enter your work email and we’ll send a reset code if an active account matches.'
           : 'Sign in to continue to your SCTC workspace.';
 
   return (
@@ -167,16 +194,17 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
               {(isSetup || isSignup || isForgot || mode === 'login') && <Field label="Work email" name="email" type="email" autoComplete="email" maxLength={320} value={form.email} onChange={setField} required />}
               {isSignup && <div className="grid gap-3 sm:grid-cols-2"><Field label="Job title (optional)" name="jobTitle" maxLength={100} value={form.jobTitle} onChange={setField} /><Field label="Phone (optional)" name="phone" type="tel" maxLength={32} autoComplete="tel" value={form.phone} onChange={setField} /></div>}
               {isSignup && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">Gender<select className={`${inputClass} mt-1.5`} name="gender" value={form.gender} onChange={setField} required><option value="">Select gender</option><option value="WOMAN">Woman</option><option value="MAN">Man</option><option value="NON_BINARY">Non-binary</option><option value="SELF_DESCRIBED">Self-described</option><option value="PREFER_NOT_TO_SAY">Prefer not to say</option></select></label><Field label="Date of birth" name="dateOfBirth" type="date" max={new Date().toISOString().slice(0, 10)} value={form.dateOfBirth} onChange={setField} required /></div>}
-              {!(isForgot) && (isSetup || isSignup || isReset || mode === 'login') && <PasswordField label={isReset ? 'New password' : 'Password'} id="auth-password" name="password" autoComplete={isSignup || isSetup || isReset ? 'new-password' : 'current-password'} minLength={8} maxLength={128} pattern={isSignup || isSetup || isReset ? newPasswordPattern : undefined} title={isSignup || isSetup || isReset ? 'Use at least 8 characters, including one uppercase letter and one special character.' : undefined} value={form.password} onChange={setField} required showPassword={showPassword} onToggle={() => setShowPassword((visible) => !visible)} />}
+              {(isSignup && signupOtpRequested || isReset) && <div><Field label="Six-digit email verification code" name="emailOtp" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" value={form.emailOtp} onChange={setField} required /><button type="button" disabled={loading} onClick={resendOtp} className="mt-2 text-xs font-semibold text-forest-900 hover:underline disabled:opacity-50 dark:text-forest-200">Resend verification code</button></div>}
+              {(!isForgot || isReset) && (isSetup || isSignup || isReset || mode === 'login') && <PasswordField label={isReset ? 'New password' : 'Password'} id="auth-password" name="password" autoComplete={isSignup || isSetup || isReset ? 'new-password' : 'current-password'} minLength={8} maxLength={128} pattern={isSignup || isSetup || isReset ? newPasswordPattern : undefined} title={isSignup || isSetup || isReset ? 'Use at least 8 characters, including one uppercase letter and one special character.' : undefined} value={form.password} onChange={setField} required showPassword={showPassword} onToggle={() => setShowPassword((visible) => !visible)} />}
               {isReset && <PasswordField label="Confirm new password" id="auth-password-confirm" name="confirmPassword" autoComplete="new-password" minLength={8} maxLength={128} pattern={newPasswordPattern} title="Use at least 8 characters, including one uppercase letter and one special character." value={form.confirmPassword} onChange={setField} required showPassword={showConfirmPassword} onToggle={() => setShowConfirmPassword((visible) => !visible)} />}
               {(isSignup || isSetup || isReset) && <p className="-mt-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">Use at least 8 characters, including one uppercase letter and one special character. Your password is securely hashed before it is stored.</p>}
               {mode === 'login' && <div className="-mt-2 flex justify-end"><button type="button" onClick={() => changeMode('forgot')} className="text-xs font-semibold text-forest-900 hover:underline dark:text-forest-200">Forgot password?</button></div>}
               {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs leading-5 text-rose-700 dark:border-rose-300/15 dark:bg-rose-300/[0.06] dark:text-rose-200">{error}</p>}
-              {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-xs leading-5 text-emerald-800 dark:border-emerald-300/15 dark:bg-emerald-300/[0.06] dark:text-emerald-200">{notice}{developmentResetUrl && <a className="mt-2 block break-all font-semibold underline" href={developmentResetUrl}>Open development reset link</a>}</p>}
-              <button type="submit" disabled={loading} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest-900 px-4 text-sm font-semibold text-white shadow-md shadow-forest-900/15 transition hover:bg-forest-950 disabled:cursor-wait disabled:opacity-60 dark:bg-forest-300 dark:text-[#10221f] dark:hover:bg-forest-200">{loading ? 'Please wait…' : isSetup ? 'Create proprietor account' : isSignup ? 'Send account request' : isForgot ? 'Send reset instructions' : isReset ? 'Save new password' : 'Sign in'} <ArrowRight size={15} /></button>
+              {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-xs leading-5 text-emerald-800 dark:border-emerald-300/15 dark:bg-emerald-300/[0.06] dark:text-emerald-200">{notice}</p>}
+              <button type="submit" disabled={loading} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest-900 px-4 text-sm font-semibold text-white shadow-md shadow-forest-900/15 transition hover:bg-forest-950 disabled:cursor-wait disabled:opacity-60 dark:bg-forest-300 dark:text-[#10221f] dark:hover:bg-forest-200">{loading ? 'Please wait…' : isSetup ? 'Create proprietor account' : isSignup ? signupOtpRequested ? 'Verify email & send request' : 'Send verification code' : isForgot ? isReset ? 'Save new password' : 'Send reset code' : 'Sign in'} <ArrowRight size={15} /></button>
             </form>
 
-            {(isForgot || isReset) && <div className="mt-6 border-t border-slate-100 pt-5 text-center text-xs text-slate-500 dark:border-white/10 dark:text-slate-400"><button type="button" onClick={() => { changeMode('login'); window.history.replaceState({}, '', `${window.location.pathname}${window.location.hash}`); }} className="font-semibold text-forest-900 hover:underline dark:text-forest-200">Back to sign in</button></div>}
+            {(isForgot || isReset) && <div className="mt-6 border-t border-slate-100 pt-5 text-center text-xs text-slate-500 dark:border-white/10 dark:text-slate-400"><button type="button" onClick={() => changeMode('login')} className="font-semibold text-forest-900 hover:underline dark:text-forest-200">Back to sign in</button></div>}
             {!isSetup && !isForgot && !isReset && <div className="mt-6 border-t border-slate-100 pt-5 text-center text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">{isSignup ? 'Already approved?' : 'New to this workspace?'} <button type="button" onClick={() => changeMode(isSignup ? 'login' : 'signup')} className="font-semibold text-forest-900 hover:underline dark:text-forest-200">{isSignup ? 'Sign in' : 'Request an account'}</button></div>}
           </>}
           </div>

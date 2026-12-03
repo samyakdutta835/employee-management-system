@@ -24,6 +24,7 @@ export const authApi = {
   setupStatus: () => request('/api/auth/setup-status'),
   me: () => request('/api/auth/me'),
   login: (credentials) => request('/api/auth/login', { method: 'POST', body: JSON.stringify(credentials) }),
+  requestEmailOtp: (details) => request('/api/auth/email/request-otp', { method: 'POST', body: JSON.stringify(details) }),
   forgotPassword: (details) => request('/api/auth/password/forgot', { method: 'POST', body: JSON.stringify(details) }),
   resetPassword: (details) => request('/api/auth/password/reset', { method: 'POST', body: JSON.stringify(details) }),
   signup: (details) => request('/api/auth/signup', { method: 'POST', body: JSON.stringify(details) }),
