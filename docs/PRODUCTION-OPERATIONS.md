@@ -2,10 +2,10 @@
 
 ## Required deployment settings
 
-Set these on the API service before deploying the security migration:
+Set these on the Vercel API project before serving production traffic:
 
 - `DATABASE_URL`: pooled PostgreSQL URL for application traffic.
-- `DIRECT_URL`: direct PostgreSQL URL used by `prisma migrate deploy` during the Render build.
+- `DIRECT_URL`: direct PostgreSQL URL for controlled Prisma migrations.
 - `MFA_ENCRYPTION_KEY`: one private, stable 32-byte key (64 hexadecimal characters). Generate it with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Do not rotate it without an MFA re-enrollment plan; active TOTP secrets use it for decryption.
 - MFA setup requires the proprietor's current password, then an authenticator code. Save the one-time recovery codes outside the application.
 - `RATE_LIMIT_PEPPER`: a private random string used to hash IP-and-route rate-limit keys. Set it to a different value from `OTP_PEPPER` if possible.
@@ -19,7 +19,7 @@ Enable the database provider's point-in-time recovery and automated backups for 
 
 ## Release and verification
 
-GitHub Actions runs Prisma schema validation, client generation, server unit tests, and the Vite production build. Render's build runs `prisma migrate deploy`; its health check uses `/api/health/ready`, which verifies the database connection. After the first rollout, verify the ready endpoint, send a password-reset email, sign in with proprietor MFA, and verify branch attendance/leave rules and payroll approval/payment reconciliation with test accounts.
+GitHub Actions validates the Prisma schema, applies migrations to temporary PostgreSQL, runs server unit tests, and builds the Vite frontend. Apply production migrations as a separate, controlled step before deploying API code; do not run migrations from Vercel preview builds. After rollout, verify `/api/health/ready`, email delivery, proprietor MFA, branch attendance/leave rules, and payroll approval/payment reconciliation with test accounts.
 
 ## Payroll scope
 

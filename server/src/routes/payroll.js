@@ -656,13 +656,12 @@ router.post('/runs/:runId/submit', manager, asyncHandler(async (req, res) => {
   res.json({ run: serializeRun(updated) });
 }));
 
-router.post('/runs/:runId/approve', manager, asyncHandler(async (req, res) => {
+router.post('/runs/:runId/approve', requireRole('PROPRIETOR'), asyncHandler(async (req, res) => {
   validId(req.params.runId, 'Payroll run id');
   const run = await getVisibleRun(req.auth.user, req.params.runId);
   if (run.status !== 'PENDING_APPROVAL') throw new HttpError(409, 'Only a submitted payroll run can be approved.');
-  if (run.createdById === req.auth.user.id) throw new HttpError(403, 'A different payroll manager must approve the run you created.', 'PAYROLL_SELF_APPROVAL_BLOCKED');
   const updated = await prisma.$transaction(async (tx) => {
-    const changed = await tx.payrollRun.updateMany({ where: { id: run.id, status: 'PENDING_APPROVAL', createdById: { not: req.auth.user.id } }, data: { status: 'APPROVED', approvedById: req.auth.user.id, approvedAt: new Date() } });
+    const changed = await tx.payrollRun.updateMany({ where: { id: run.id, status: 'PENDING_APPROVAL' }, data: { status: 'APPROVED', approvedById: req.auth.user.id, approvedAt: new Date() } });
     if (!changed.count) throw new HttpError(409, 'This payroll run has already changed. Refresh and try again.');
     await tx.auditLog.create({ data: { actorId: req.auth.user.id, action: 'PAYROLL_RUN_APPROVED', targetType: 'PayrollRun', targetId: run.id, details: { branchId: run.branchId, periodStart: run.periodStart.toISOString().slice(0, 10), employeeCount: run.entries.length } } });
     return tx.payrollRun.findUnique({ where: { id: run.id }, include: runInclude });
@@ -673,7 +672,7 @@ router.post('/runs/:runId/approve', manager, asyncHandler(async (req, res) => {
 router.post('/runs/:runId/finalize', manager, asyncHandler(async (req, res) => {
   validId(req.params.runId, 'Payroll run id');
   const run = await getVisibleRun(req.auth.user, req.params.runId);
-  if (run.status !== 'APPROVED') throw new HttpError(409, 'The payroll run must be approved by a different payroll manager before it can be finalized.', 'PAYROLL_APPROVAL_REQUIRED');
+  if (run.status !== 'APPROVED') throw new HttpError(409, 'The payroll run must be approved by the proprietor before it can be finalized.', 'PAYROLL_APPROVAL_REQUIRED');
   const finalized = await prisma.$transaction(async (tx) => {
     const changed = await tx.payrollRun.updateMany({ where: { id: run.id, status: 'APPROVED' }, data: { status: 'FINALIZED', finalizedById: req.auth.user.id, finalizedAt: new Date() } });
     if (!changed.count) throw new HttpError(409, 'This payroll run has already changed. Refresh and try again.');

@@ -1,4 +1,4 @@
-const configuredBaseUrl = import.meta.env.PROD ? '' : (import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '') ?? '');
+const configuredBaseUrl = (import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/+$/, '') ?? '');
 
 async function request(path, options = {}) {
   const response = await fetch(`${configuredBaseUrl}${path}`, { credentials: 'include', ...options });
