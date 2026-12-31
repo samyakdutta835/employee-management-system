@@ -29,6 +29,7 @@ export const employeeApi = {
     return request(`/api/employees?${query}`, { signal });
   },
   getSelf: () => request('/api/employees/me'),
+  exportSelf: () => request('/api/employees/me/export'),
   updateSelf: (profile) => request('/api/employees/me', { method: 'PATCH', body: JSON.stringify(profile) }),
   update: (id, profile) => request(`/api/employees/${id}`, { method: 'PATCH', body: JSON.stringify(profile) }),
   setStatus: (id, accountStatus) => request(`/api/employees/${id}/status`, { method: 'PATCH', body: JSON.stringify({ accountStatus }) }),

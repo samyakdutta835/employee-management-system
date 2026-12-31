@@ -130,6 +130,28 @@ router.get('/me', asyncHandler(async (req, res) => {
   res.json({ employee: employeeView(user) });
 }));
 
+// Export only the signed-in person's data. Explicit selections exclude credentials,
+// session tokens, MFA secrets and other people's records.
+router.get('/me/export', asyncHandler(async (req, res) => {
+  const userId = req.auth.user.id;
+  const limit = 5000;
+  const [user, attendance, leave, payslips, notifications] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: EMPLOYEE_SELECT }),
+    prisma.attendance.findMany({ where: { userId }, orderBy: { workDate: 'desc' }, take: limit + 1, select: { workDate: true, checkInAt: true, checkOutAt: true, breakStartedAt: true, breakEndedAt: true } }),
+    prisma.leaveRequest.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: limit + 1, select: { type: true, status: true, startDate: true, endDate: true, days: true, reason: true, reviewNotes: true, createdAt: true } }),
+    prisma.payrollEntry.findMany({ where: { userId, payrollRun: { status: { in: ['FINALIZED', 'PAID'] } } }, orderBy: { createdAt: 'desc' }, take: limit + 1, select: { monthlyBase: true, grossEarnings: true, totalDeductions: true, netPay: true, payrollRun: { select: { periodStart: true, periodEnd: true, currency: true } }, items: { select: { kind: true, name: true, amount: true } } } }),
+    prisma.notification.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: limit + 1, select: { type: true, title: true, message: true, createdAt: true, readAt: true } }),
+  ]);
+  if (!user) throw new HttpError(404, 'Your employee profile was not found.');
+  const records = { attendance, leave, payslips, notifications };
+  const truncated = Object.fromEntries(Object.entries(records).map(([key, rows]) => [key, rows.length > limit]));
+  const data = { exportedAt: new Date().toISOString(), profile: employeeView(user), truncated };
+  for (const [key, rows] of Object.entries(records)) data[key] = rows.slice(0, limit);
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Disposition', 'attachment; filename="sctc-personal-data.json"');
+  res.json(data);
+}));
+
 router.patch('/me', asyncHandler(async (req, res) => {
   const data = getPatch(req.body, SELF_FIELDS);
   const updated = await prisma.$transaction(async (tx) => {

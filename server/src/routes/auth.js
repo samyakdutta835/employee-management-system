@@ -89,7 +89,7 @@ async function issueEmailOtp(email, purpose) {
     await sendEmailOtp({ email, firstName: user?.firstName, code, purpose });
   } catch (error) {
     await prisma.emailOtp.updateMany({ where: { email, purpose, codeHash, consumedAt: null }, data: { consumedAt: new Date() } });
-    console.error('Verification email could not be delivered:', error.message);
+    console.error(JSON.stringify({ level: 'error', event: 'verification_email_failed', purpose, providerStatus: error.providerStatus ?? null, timestamp: new Date().toISOString() }));
     throw new HttpError(503, 'We could not send the verification email. Please try again shortly.', 'EMAIL_DELIVERY_FAILED');
   }
   return { message: 'If this email is eligible, a verification code has been sent. Check your inbox and spam folder.' };

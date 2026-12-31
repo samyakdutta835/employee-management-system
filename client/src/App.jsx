@@ -31,6 +31,7 @@ import ProfilePanel from './components/ProfilePanel.jsx';
 import ReportsPanel from './components/ReportsPanel.jsx';
 import BranchesPanel from './components/BranchesPanel.jsx';
 import PayrollPanel from './components/PayrollPanel.jsx';
+import AuditPanel from './components/AuditPanel.jsx';
 import { useTheme } from './context/ThemeContext.jsx';
 
 const sections = [
@@ -51,6 +52,7 @@ const sections = [
       { id: 'reports', label: 'Reports', icon: BarChart3 },
       { id: 'settings', label: 'Settings', icon: Settings2 },
       { id: 'branches', label: 'Branches', icon: Building2 },
+      { id: 'audit', label: 'Audit history', icon: ShieldCheck },
     ],
   },
 ];
@@ -66,6 +68,7 @@ const pages = {
   branches: { title: 'Branches', eyebrow: 'Manage' },
   profile: { title: 'My profile', eyebrow: 'Account' },
   payroll: { title: 'Payroll', eyebrow: 'People operations' },
+  audit: { title: 'Audit history', eyebrow: 'Manage' },
 };
 
 function Brand() {
@@ -112,6 +115,7 @@ function Sidebar({ activePage, onNavigate, onOpenProfile, mobileOpen, onClose, u
           {sections.map((section) => ({ ...section, items: section.items.filter((item) => {
             if (item.id === 'approvals') return user.role === 'PROPRIETOR';
             if (item.id === 'branches') return user.role === 'PROPRIETOR';
+            if (item.id === 'audit') return user.role === 'PROPRIETOR';
             if (item.id === 'people') return canManageEmployees;
             if (item.id === 'reports') return user.role === 'PROPRIETOR' || user.permissions?.includes('VIEW_REPORTS');
             if (item.id === 'payroll') return ['PROPRIETOR', 'SENIOR_STAFF', 'EMPLOYEE'].includes(user.role);
@@ -302,6 +306,8 @@ export default function App() {
               ? <ProfilePanel user={auth.user} onUpdated={updateAuthenticatedUser} />
               : activePage === 'payroll'
                 ? <PayrollPanel user={auth.user} />
+                : activePage === 'audit'
+                  ? auth.user.role === 'PROPRIETOR' ? <AuditPanel /> : <AccessNotice onBack={navigateToOverview} />
               : activePage === 'attendance'
                 ? <AttendancePanel user={auth.user} />
                 : activePage === 'leave'

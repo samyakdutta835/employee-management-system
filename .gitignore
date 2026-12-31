@@ -2,6 +2,10 @@ node_modules/
 dist/
 build/
 coverage/
+client/test-results/
+client/playwright-report/
+.playwright-browsers/
+.test-runtime/
 .env
 .env.*
 !.env.example

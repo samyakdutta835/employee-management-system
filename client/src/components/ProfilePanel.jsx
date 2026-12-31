@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BadgeCheck, BriefcaseBusiness, Check, CircleUserRound, Copy, KeyRound, LoaderCircle, LogOut, Mail, Phone, Shield } from 'lucide-react';
+import { BadgeCheck, BriefcaseBusiness, Check, CircleUserRound, Copy, Download, KeyRound, LoaderCircle, LogOut, Mail, Phone, Shield } from 'lucide-react';
 import { employeeApi } from '../services/employees.js';
 import { authApi } from '../services/auth.js';
 
@@ -25,6 +25,20 @@ export default function ProfilePanel({ user, onUpdated }) {
   const [mfaSetupPassword, setMfaSetupPassword] = useState('');
   const [recoveryCodes, setRecoveryCodes] = useState([]);
   const [securityBusy, setSecurityBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  async function exportPersonalData() {
+    setExporting(true); setError(''); setNotice('');
+    try {
+      const data = await employeeApi.exportSelf();
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      const link = document.createElement('a');
+      link.href = url; link.download = 'sctc-personal-data.json'; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setNotice('Your personal data export is ready. Keep the downloaded file secure.');
+    } catch (exportError) { setError(exportError.message); }
+    finally { setExporting(false); }
+  }
 
   useEffect(() => {
     let mounted = true;
@@ -110,6 +124,11 @@ export default function ProfilePanel({ user, onUpdated }) {
       {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-300/15 dark:bg-rose-300/[0.06] dark:text-rose-200">{error}</p>}
       {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-300/15 dark:bg-emerald-300/[0.06] dark:text-emerald-200">{notice}</p>}
 
+      <section className={cardClass}>
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Your data</h3>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Download your profile, attendance, leave, published payslips and notifications. Contact your office for correction or deletion requests.</p>
+        <button type="button" disabled={exporting} onClick={exportPersonalData} className="mt-3 inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2 text-sm disabled:opacity-50 dark:border-white/15"><Download size={15} />{exporting ? 'Preparing…' : 'Download my data'}</button>
+      </section>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(260px,0.8fr)]">
         <section className={cardClass}>
           <div className="mb-5 flex items-center gap-2 text-slate-900 dark:text-white"><CircleUserRound size={17} className="text-forest-800 dark:text-forest-300" /><div><h3 className="text-sm font-semibold">Personal details</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Update your contact and personal details. Your retirement date recalculates if you change your date of birth.</p></div></div>

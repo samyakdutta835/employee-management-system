@@ -10,6 +10,9 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "test": "node --test",
+    "security:audit": "node scripts/security-audit.js",
+    "maintenance:preview": "node scripts/maintenance.js",
+    "maintenance:apply": "node scripts/maintenance.js --apply",
     "prisma:seed": "node prisma/seed.js",
     "prisma:studio": "prisma studio"
   },

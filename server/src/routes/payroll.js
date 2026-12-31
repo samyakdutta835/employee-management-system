@@ -642,16 +642,14 @@ router.post('/runs/:runId/submit', manager, asyncHandler(async (req, res) => {
   validId(req.params.runId, 'Payroll run id');
   const run = await getVisibleRun(req.auth.user, req.params.runId);
   if (run.status !== 'DRAFT') throw new HttpError(409, 'Only a draft payroll run can be submitted for approval.');
-  if (!run.entries.length) throw new HttpError(409, 'A payroll run needs at least one employee.');
-  run.entries.forEach((entry) => assertNonNegativeNet(entry.items));
-  if (run.createdById === req.auth.user.id) {
-    // The creator is allowed to submit; a different payroll manager must approve it.
-  }
   const updated = await prisma.$transaction(async (tx) => {
     const changed = await tx.payrollRun.updateMany({ where: { id: run.id, status: 'DRAFT' }, data: { status: 'PENDING_APPROVAL' } });
     if (!changed.count) throw new HttpError(409, 'This payroll run has already changed. Refresh and try again.');
-    await tx.auditLog.create({ data: { actorId: req.auth.user.id, action: 'PAYROLL_RUN_SUBMITTED', targetType: 'PayrollRun', targetId: run.id, details: { branchId: run.branchId, periodStart: run.periodStart.toISOString().slice(0, 10), employeeCount: run.entries.length } } });
-    return tx.payrollRun.findUnique({ where: { id: run.id }, include: runInclude });
+    const current = await tx.payrollRun.findUnique({ where: { id: run.id }, include: runInclude });
+    if (!current?.entries.length) throw new HttpError(409, 'A payroll run needs at least one employee.');
+    current.entries.forEach((entry) => assertNonNegativeNet(entry.items));
+    await tx.auditLog.create({ data: { actorId: req.auth.user.id, action: 'PAYROLL_RUN_SUBMITTED', targetType: 'PayrollRun', targetId: run.id, details: { branchId: run.branchId, periodStart: run.periodStart.toISOString().slice(0, 10), employeeCount: current.entries.length } } });
+    return current;
   });
   res.json({ run: serializeRun(updated) });
 }));
@@ -723,6 +721,9 @@ router.patch('/runs/:runId/entries/:entryId/payment', manager, asyncHandler(asyn
   const entry = run.entries.find((item) => item.id === req.params.entryId);
   if (!entry) throw new HttpError(404, 'Payroll entry was not found in this run.');
   const updated = await prisma.$transaction(async (tx) => {
+    // Serialize reconciliation with closing the run and other payment edits.
+    const locked = await tx.payrollRun.updateMany({ where: { id: run.id, status: 'FINALIZED' }, data: { updatedAt: new Date() } });
+    if (!locked.count) throw new HttpError(409, 'The run has changed. Refresh and try again.');
     const changed = await tx.payrollEntry.updateMany({ where: { id: entry.id, payrollRunId: run.id, payrollRun: { status: 'FINALIZED' } }, data: { paymentStatus: req.body.status, paymentReference: reference, paymentRecordedAt: req.body.status === 'PENDING' ? null : new Date(), paymentRecordedById: req.body.status === 'PENDING' ? null : req.auth.user.id } });
     if (!changed.count) throw new HttpError(409, 'The run has changed. Refresh and try again.');
     await tx.auditLog.create({ data: { actorId: req.auth.user.id, action: 'PAYROLL_PAYMENT_RECONCILED', targetType: 'PayrollEntry', targetId: entry.id, details: { runId: run.id, status: req.body.status, hasReference: Boolean(reference), branchId: run.branch.id } } });
@@ -735,12 +736,13 @@ router.post('/runs/:runId/mark-paid', manager, asyncHandler(async (req, res) => 
   validId(req.params.runId, 'Payroll run id');
   const run = await getVisibleRun(req.auth.user, req.params.runId);
   if (run.status !== 'FINALIZED') throw new HttpError(409, 'Only finalized payroll runs can be marked paid.');
-  if (!run.entries.length || run.entries.some((entry) => entry.paymentStatus !== 'PAID')) throw new HttpError(409, 'Record every employee payment as paid before closing this run.', 'PAYROLL_RECONCILIATION_INCOMPLETE');
   const paid = await prisma.$transaction(async (tx) => {
     const changed = await tx.payrollRun.updateMany({ where: { id: run.id, status: 'FINALIZED' }, data: { status: 'PAID', paidById: req.auth.user.id, paidAt: new Date() } });
     if (!changed.count) throw new HttpError(409, 'This payroll run has already changed. Refresh and try again.');
-    await tx.auditLog.create({ data: { actorId: req.auth.user.id, action: 'PAYROLL_RUN_MARKED_PAID', targetType: 'PayrollRun', targetId: run.id, details: { branchId: run.branch.id, periodStart: run.periodStart.toISOString().slice(0, 10), employeeCount: run.entries.length } } });
-    return tx.payrollRun.findUnique({ where: { id: run.id }, include: runInclude });
+    const current = await tx.payrollRun.findUnique({ where: { id: run.id }, include: runInclude });
+    if (!current?.entries.length || current.entries.some((entry) => entry.paymentStatus !== 'PAID')) throw new HttpError(409, 'Record every employee payment as paid before closing this run.', 'PAYROLL_RECONCILIATION_INCOMPLETE');
+    await tx.auditLog.create({ data: { actorId: req.auth.user.id, action: 'PAYROLL_RUN_MARKED_PAID', targetType: 'PayrollRun', targetId: run.id, details: { branchId: run.branch.id, periodStart: run.periodStart.toISOString().slice(0, 10), employeeCount: current.entries.length } } });
+    return current;
   });
   res.json({ run: serializeRun(paid) });
 }));

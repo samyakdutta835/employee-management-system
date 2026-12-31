@@ -1,0 +1,40 @@
+name: Production database migration
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Enter MIGRATE_PRODUCTION after reviewing the migration and backup'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-database-migration
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: inputs.confirmation == 'MIGRATE_PRODUCTION'
+    environment: production
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    env:
+      DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+      DIRECT_URL: ${{ secrets.PRODUCTION_DIRECT_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Check database configuration
+        run: |
+          node -e "for (const key of ['DATABASE_URL','DIRECT_URL']) { const value = process.env[key]; if (!value || !['postgres:', 'postgresql:'].includes(new URL(value).protocol)) throw Error(key + ' must be a PostgreSQL URL'); }"
+      - run: npm ci
+      - run: npm run prisma:deploy

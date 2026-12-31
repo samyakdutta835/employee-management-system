@@ -13,6 +13,7 @@ export async function sendEmailOtp({ email, firstName, code, purpose }) {
   const safeName = escapeHtml(firstName || 'there');
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
+    signal: AbortSignal.timeout(10000),
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       from,
@@ -22,5 +23,10 @@ export async function sendEmailOtp({ email, firstName, code, purpose }) {
       text: `Hello ${firstName || 'there'},\n\nUse this code to ${purposeText}: ${code}\n\nIt expires in 10 minutes and can only be used once. If you did not request it, ignore this email.`,
     }),
   });
-  if (!response.ok) throw new Error(`Verification email delivery failed (${response.status}).`);
+  if (!response.ok) {
+    const error = new Error('Verification email provider rejected the request.');
+    error.providerStatus = response.status;
+    throw error;
+  }
+  console.log(JSON.stringify({ level: 'info', event: 'verification_email_accepted', purpose, timestamp: new Date().toISOString() }));
 }
