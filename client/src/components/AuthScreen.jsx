@@ -90,14 +90,14 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
     setLoading(true);
     try {
       if (isSetup) {
-        const { user } = await authApi.setupProprietor({
+        await authApi.setupProprietor({
           setupToken: form.setupToken,
           firstName: form.firstName,
           lastName: form.lastName,
           email: form.email,
           password: form.password,
         });
-        onAuthenticated(user);
+        await finishSignIn();
       } else if (isForgot && !forgotOtpRequested) {
         const result = await authApi.forgotPassword({ email: form.email });
         setForgotOtpRequested(true);
@@ -137,12 +137,24 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
           setNotice('Enter the six-digit code from your authenticator app.');
           return;
         }
-        onAuthenticated(result.user);
+        await finishSignIn();
       }
     } catch (requestError) {
       setError(requestError.message);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function finishSignIn() {
+    try {
+      const { user } = await authApi.me();
+      onAuthenticated(user);
+    } catch (error) {
+      if (error.status === 401) {
+        throw new Error('Your browser could not save the sign-in session. Allow cookies for this site and try again.');
+      }
+      throw error;
     }
   }
 

@@ -8,23 +8,33 @@ export function hashSessionToken(token) {
   return createHash('sha256').update(token).digest('hex');
 }
 
-export function setSessionCookie(res, token) {
-  res.cookie(SESSION_COOKIE, token, {
+function sessionCookieOptions() {
+  const secure = process.env.NODE_ENV === 'production';
+  const sameSite = (process.env.COOKIE_SAME_SITE || 'lax').toLowerCase();
+  return {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: (process.env.COOKIE_SAME_SITE || 'lax').toLowerCase(),
+    secure,
+    sameSite,
+    // Keep cross-site sessions scoped to the frontend's top-level site when
+    // browsers restrict third-party cookies.
+    ...(secure && sameSite === 'none' ? { partitioned: true } : {}),
     path: '/',
+  };
+}
+
+export function setSessionCookie(res, token) {
+  const options = sessionCookieOptions();
+  if (options.partitioned) res.clearCookie(SESSION_COOKIE, { ...options, partitioned: false });
+  res.cookie(SESSION_COOKIE, token, {
+    ...options,
     maxAge: SESSION_TTL_MS,
   });
 }
 
 export function clearSessionCookie(res) {
-  res.clearCookie(SESSION_COOKIE, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: (process.env.COOKIE_SAME_SITE || 'lax').toLowerCase(),
-    path: '/',
-  });
+  const options = sessionCookieOptions();
+  res.clearCookie(SESSION_COOKIE, options);
+  if (options.partitioned) res.clearCookie(SESSION_COOKIE, { ...options, partitioned: false });
 }
 
 export async function createSession(userId) {
