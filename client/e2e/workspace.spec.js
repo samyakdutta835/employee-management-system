@@ -27,10 +27,14 @@ test('sign-in verifies the session before showing the workspace and audit histor
   blockSession = false;
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeAttached();
-  if (isMobile) await page.getByRole('button', { name: 'Open navigation' }).click();
+  if (isMobile) {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByRole('button', { name: 'Open navigation' }).click();
+  }
   await page.getByRole('link', { name: 'Audit history' }).click();
   await expect(page.getByRole('main').getByRole('heading', { name: 'Audit history' })).toBeVisible();
   await expect(page.getByText('payroll run approved')).toBeVisible();
+  if (isMobile) expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByLabel('Category').selectOption('payroll');
   await expect(page.getByText('payroll run approved')).toBeVisible();
 });

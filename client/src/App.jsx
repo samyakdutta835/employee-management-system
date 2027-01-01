@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import {
   BarChart3,
   Building2,
@@ -20,20 +20,21 @@ import {
 import { getApiHealth } from './services/health.js';
 import { authApi } from './services/auth.js';
 import AuthScreen from './components/AuthScreen.jsx';
-import ApprovalsPanel from './components/ApprovalsPanel.jsx';
-import AttendancePanel from './components/AttendancePanel.jsx';
-import DashboardPanel from './components/DashboardPanel.jsx';
-import LeavePanel from './components/LeavePanel.jsx';
 import NotificationBell from './components/NotificationBell.jsx';
-import OfficeOperationsPanel from './components/OfficeOperationsPanel.jsx';
-import PeoplePanel from './components/PeoplePanel.jsx';
-import ProfilePanel from './components/ProfilePanel.jsx';
-import ReportsPanel from './components/ReportsPanel.jsx';
-import BranchesPanel from './components/BranchesPanel.jsx';
-import PayrollPanel from './components/PayrollPanel.jsx';
-import AuditPanel from './components/AuditPanel.jsx';
 import LocationMonitor from './components/LocationMonitor.jsx';
 import { useTheme } from './context/ThemeContext.jsx';
+
+const ApprovalsPanel = lazy(() => import('./components/ApprovalsPanel.jsx'));
+const AttendancePanel = lazy(() => import('./components/AttendancePanel.jsx'));
+const DashboardPanel = lazy(() => import('./components/DashboardPanel.jsx'));
+const LeavePanel = lazy(() => import('./components/LeavePanel.jsx'));
+const OfficeOperationsPanel = lazy(() => import('./components/OfficeOperationsPanel.jsx'));
+const PeoplePanel = lazy(() => import('./components/PeoplePanel.jsx'));
+const ProfilePanel = lazy(() => import('./components/ProfilePanel.jsx'));
+const ReportsPanel = lazy(() => import('./components/ReportsPanel.jsx'));
+const BranchesPanel = lazy(() => import('./components/BranchesPanel.jsx'));
+const PayrollPanel = lazy(() => import('./components/PayrollPanel.jsx'));
+const AuditPanel = lazy(() => import('./components/AuditPanel.jsx'));
 
 const sections = [
   {
@@ -309,6 +310,7 @@ export default function App() {
       <div className="min-h-screen min-w-0 lg:pl-[268px]">
         <Header page={page} onOpenMenu={() => setMobileOpen(true)} onOpenProfile={navigateToProfile} theme={theme} onToggleTheme={toggleTheme} refreshKey={apiRefreshKey} onRetryApi={() => setApiRefreshKey((key) => key + 1)} user={auth.user} />
         <main className="min-w-0 px-4 pb-10 pt-5 sm:px-7 sm:pt-7 lg:px-9 lg:pt-8">
+          <Suspense fallback={<div className="grid min-h-56 place-items-center text-sm text-slate-500 dark:text-slate-400" role="status">Loading workspace…</div>}>
           {activePage === 'overview' || !pages[activePage]
             ? <DashboardPanel user={auth.user} onNavigate={closeMobileNav} />
             : activePage === 'profile'
@@ -340,6 +342,7 @@ export default function App() {
               : activePage === 'approvals'
                 ? <AccessNotice onBack={navigateToOverview} title="Approval access is restricted" />
                 : <ModulePlaceholder page={activePage} onBack={navigateToOverview} />}
+          </Suspense>
         </main>
       </div>
     </div>
