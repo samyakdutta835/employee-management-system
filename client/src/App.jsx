@@ -33,7 +33,6 @@ import BranchesPanel from './components/BranchesPanel.jsx';
 import PayrollPanel from './components/PayrollPanel.jsx';
 import AuditPanel from './components/AuditPanel.jsx';
 import LocationMonitor from './components/LocationMonitor.jsx';
-import DevelopmentLocationSettings from './components/DevelopmentLocationSettings.jsx';
 import { useTheme } from './context/ThemeContext.jsx';
 
 const sections = [
@@ -310,7 +309,6 @@ export default function App() {
       <div className="min-h-screen min-w-0 lg:pl-[268px]">
         <Header page={page} onOpenMenu={() => setMobileOpen(true)} onOpenProfile={navigateToProfile} theme={theme} onToggleTheme={toggleTheme} refreshKey={apiRefreshKey} onRetryApi={() => setApiRefreshKey((key) => key + 1)} user={auth.user} />
         <main className="min-w-0 px-4 pb-10 pt-5 sm:px-7 sm:pt-7 lg:px-9 lg:pt-8">
-          <DevelopmentLocationSettings compact />
           {activePage === 'overview' || !pages[activePage]
             ? <DashboardPanel user={auth.user} onNavigate={closeMobileNav} />
             : activePage === 'profile'

@@ -22,7 +22,7 @@ The browser monitors location while staff are signed in and sends periodic verif
 
 Browsers may suspend location updates in the background. The API rejects protected requests after 90 seconds without verification as a final safeguard. GPS can be inaccurate indoors and browser coordinates can be spoofed. Test the radius on real devices and use an additional managed-device or network control if stronger proof of presence is required. Raw staff coordinates are not stored by this feature.
 
-For local testing, open **Local location testing** on the sign-in screen. Enter a simulated latitude and longitude and select **Use test location**. The simulator reports 10 m accuracy and applies to the current browser tab. Change the coordinates in the signed-in workspace to simulate leaving the branch, or select **Use device location** to restore real GPS. This control is available only in the local Vite development app with a local API address. Use a development database for these checks. All environments accept a reported GPS accuracy of up to 250 metres, limited further by a smaller branch radius. The reported position must still be inside the branch radius. Verify real device accuracy separately at the office.
+For local testing, use a device with location services enabled and allow location access in the browser. All environments accept a reported GPS accuracy of up to 250 metres, limited further by a smaller branch radius. The reported position must still be inside the branch radius. Verify real device accuracy separately at the office.
 
 ## Unattended session cleanup
 

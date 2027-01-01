@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { ArrowRight, BadgeCheck, Building2, Eye, EyeOff, KeyRound, ShieldCheck, UsersRound } from 'lucide-react';
 import { authApi } from '../services/auth.js';
 import { currentLocation } from '../services/location.js';
-import DevelopmentLocationSettings from './DevelopmentLocationSettings.jsx';
 
 const inputClass = 'h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-forest-500 focus:ring-4 focus:ring-forest-500/10 dark:border-white/10 dark:bg-[#090a0a] dark:text-white dark:focus:border-forest-300 dark:focus:ring-forest-300/10';
 const newPasswordPattern = '(?=.*[A-Z])(?=.*[^A-Za-z0-9\\s]).{8,128}';
@@ -237,7 +236,6 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
               {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-xs leading-5 text-emerald-800 dark:border-emerald-300/15 dark:bg-emerald-300/[0.06] dark:text-emerald-200">{notice}</p>}
               <button type="submit" disabled={loading} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest-900 px-4 text-sm font-semibold text-white shadow-md shadow-forest-900/15 transition hover:bg-forest-950 disabled:cursor-wait disabled:opacity-60 dark:bg-forest-300 dark:text-[#10221f] dark:hover:bg-forest-200">{loading ? 'Please wait…' : isSetup ? 'Create proprietor account' : isSignup ? signupOtpRequested ? 'Verify email & send request' : 'Send verification code' : isForgot ? isReset ? 'Save new password' : 'Send reset code' : mfaChallenge ? 'Verify and sign in' : 'Sign in'} <ArrowRight size={15} /></button>
             </form>
-            {mode === 'login' && <div className="mt-4"><DevelopmentLocationSettings /></div>}
 
             {(isForgot || isReset) && <div className="mt-6 border-t border-slate-100 pt-5 text-center text-xs text-slate-500 dark:border-white/10 dark:text-slate-400"><button type="button" onClick={() => changeMode('login')} className="font-semibold text-forest-900 hover:underline dark:text-forest-200">Back to sign in</button></div>}
             {!isSetup && !isForgot && !isReset && <div className="mt-6 border-t border-slate-100 pt-5 text-center text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">{isSignup ? 'Already approved?' : 'New to this workspace?'} <button type="button" onClick={() => changeMode(isSignup ? 'login' : 'signup')} className="font-semibold text-forest-900 hover:underline dark:text-forest-200">{isSignup ? 'Sign in' : 'Request an account'}</button></div>}

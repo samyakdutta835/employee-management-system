@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { currentLocation, locationRequest } from '../services/location.js';
-import { readTestLocation } from '../services/devLocation.js';
 
 export default function LocationMonitor({ onEnded }) {
   useEffect(() => {
@@ -54,12 +53,11 @@ export default function LocationMonitor({ onEnded }) {
       } finally { busy = false; }
     }
     const onVisible = () => { if (document.visibilityState === 'visible') check(); };
-    const watch = readTestLocation() ? undefined : navigator.geolocation?.watchPosition(() => { if (Date.now() - lastSent >= 10000) check(); }, () => check(), { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+    const watch = navigator.geolocation?.watchPosition(() => { if (Date.now() - lastSent >= 10000) check(); }, () => check(), { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
     const timer = setInterval(check, 15000);
     document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('sctc-test-location-changed', check);
     check();
-    return () => { stopped = true; clearTimeout(retryTimer); clearInterval(timer); if (watch !== undefined) navigator.geolocation.clearWatch(watch); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('sctc-test-location-changed', check); };
+    return () => { stopped = true; clearTimeout(retryTimer); clearInterval(timer); if (watch !== undefined) navigator.geolocation.clearWatch(watch); document.removeEventListener('visibilitychange', onVisible); };
   }, [onEnded]);
   return null;
 }

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { CalendarClock, Check, ChevronLeft, ChevronRight, Clock3, LoaderCircle, RefreshCw, ShieldCheck, UserRound, UsersRound } from 'lucide-react';
 import { attendanceApi } from '../services/attendance.js';
 import { branchApi } from '../services/branches.js';
-import DevelopmentLocationSettings from './DevelopmentLocationSettings.jsx';
 
 const cardClass = 'rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.025)] dark:border-white/10 dark:bg-[#0b0d0c]';
 const fieldClass = 'h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-forest-500 focus:ring-4 focus:ring-forest-500/10 dark:border-white/10 dark:bg-[#090a0a] dark:text-white dark:focus:border-forest-300 dark:focus:ring-forest-300/10';
@@ -188,7 +187,6 @@ export default function AttendancePanel({ user }) {
 
   return (
     <div className="mx-auto max-w-[1280px] space-y-5">
-      {view === 'mine' && <DevelopmentLocationSettings />}
       <section className="relative overflow-hidden rounded-[22px] border border-forest-200/90 bg-gradient-to-r from-[#e8f1e5] via-[#faf8f1] to-[#f4e8dc] px-5 py-5 dark:border-white/10 dark:from-[#07100c] dark:via-[#080a09] dark:to-[#100a07] sm:px-7 sm:py-6">
         <div className="pointer-events-none absolute -right-10 -top-24 size-64 rounded-full border-[34px] border-white/40 dark:border-white/[0.025]" />
         <div className="relative flex flex-wrap items-end justify-between gap-4"><div><p className="text-[10px] font-bold uppercase tracking-[0.15em] text-forest-900 dark:text-forest-300">Attendance</p><h2 className="mt-2 text-2xl font-semibold tracking-[-0.045em] text-slate-950 dark:text-white">A clear view of the workday</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">Attendance starts automatically after staff sign in at their assigned branch. Leaving the branch area records an automatic check-out.</p><WorkRules rules={workRules} /></div><div className="rounded-xl border border-white/70 bg-white/70 px-4 py-2.5 dark:border-white/10 dark:bg-black/20"><p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">{view === 'team' ? 'Matching records' : 'Current office date'}</p><p className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-white">{view === 'team' ? (loading ? '—' : pagination.total) : (today ? formatWorkDate(today.workDate) : '—')}</p></div></div>

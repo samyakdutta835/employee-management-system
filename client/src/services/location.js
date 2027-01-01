@@ -1,10 +1,6 @@
-import { localLocationTestingAvailable, readTestLocation } from './devLocation.js';
-
 const baseUrl = (import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/+$/, '') ?? '');
 
 export function currentLocation({ maxAccuracy = 250, timeoutMs = 15000 } = {}) {
-  const simulated = readTestLocation();
-  if (simulated) return Promise.resolve(simulated);
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) return reject(new Error('Location is unavailable in this browser. Use a secure HTTPS connection.'));
     let best = null;
@@ -19,9 +15,7 @@ export function currentLocation({ maxAccuracy = 250, timeoutMs = 15000 } = {}) {
       if (watchId !== undefined) navigator.geolocation.clearWatch(watchId);
       if (best && !error && best.accuracy <= maxAccuracy) resolve(best);
       else if (best && !error) reject(new Error(`Location accuracy is about ${Math.round(best.accuracy)} m. Move near a window or check device location settings and try again.`));
-      else reject(error || new Error(localLocationTestingAvailable()
-        ? 'No location fix was available. Allow location for this site, or use Local location testing / Chrome DevTools Sensors to set a location.'
-        : 'No location fix was available. Allow location for this site and enable location services on your device, then try again.'));
+      else reject(error || new Error('No location fix was available. Allow location for this site and enable location services on your device, then try again.'));
     };
     const recordFix = ({ coords }) => {
       if (finished || !Number.isFinite(coords.accuracy) || coords.accuracy < 0) return;
