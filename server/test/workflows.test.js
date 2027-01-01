@@ -73,9 +73,11 @@ test('account, attendance, leave, payroll and audit workflows', { skip: !url }, 
     assert.equal((await request('/api/location/heartbeat', { method: 'POST', cookie: employeeCookie, body: { location: { latitude: 23, longitude: 88.4, accuracy: 10 } } })).status, 401);
     assert.equal((await request('/api/auth/me', { cookie: employeeCookie })).status, 401);
     employeeCookie = await login(employee.email);
-    const resumed = await request('/api/attendance/check-in', { method: 'POST', cookie: employeeCookie, body: { location } });
-    assert.equal(resumed.status, 200);
-    assert.equal(resumed.data.attendance.locationReviewRequired, true);
+    const resumedAttendance = await request('/api/attendance/me', { cookie: employeeCookie });
+    assert.equal(resumedAttendance.status, 200);
+    assert.ok(resumedAttendance.data.openAttendance, 'a return sign-in automatically resumes attendance');
+    assert.equal(resumedAttendance.data.openAttendance.locationReviewRequired, true);
+    assert.equal((await request('/api/attendance/check-in', { method: 'POST', cookie: employeeCookie, body: { location } })).status, 409);
     const leave = await request('/api/leave/requests', { method: 'POST', cookie: employeeCookie, body: { type: 'UNPAID', startDate: '2099-01-05', endDate: '2099-01-05', reason: 'Test request' } });
     assert.equal(leave.status, 201);
     assert.equal((await request(`/api/leave/team/${leave.data.request.id}/decision`, { method: 'PATCH', cookie: ownerCookie, body: { decision: 'approve' } })).status, 200);
