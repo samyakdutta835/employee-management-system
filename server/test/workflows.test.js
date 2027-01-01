@@ -65,7 +65,7 @@ test('account, attendance, leave, payroll and audit workflows', { skip: !url }, 
     await login(email);
     const location = { latitude: 22.9, longitude: 88.4, accuracy: 10 };
     assert.equal((await request('/api/auth/login', { method: 'POST', body: { email: employee.email, password } })).data.code, 'LOCATION_REQUIRED');
-    const automaticAttendance = await request('/api/attendance', { cookie: employeeCookie });
+    const automaticAttendance = await request('/api/attendance/me', { cookie: employeeCookie });
     assert.equal(automaticAttendance.status, 200);
     assert.ok(automaticAttendance.data.openAttendance, 'a verified staff sign-in automatically starts attendance');
     assert.equal((await request('/api/attendance/check-in', { method: 'POST', cookie: employeeCookie, body: { location } })).status, 409);
