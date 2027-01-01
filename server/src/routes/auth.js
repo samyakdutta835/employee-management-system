@@ -8,6 +8,7 @@ import { clearSessionCookie, createSession, hashSessionToken, SESSION_COOKIE, se
 import { notifyUsers } from '../services/notifications.js';
 import { sendEmailOtp } from '../services/emailOtp.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { createLocatedSession, endLocationSession, verifyLocation } from '../services/geofence.js';
 import { decryptTotpSecret, encodeBase32, encryptTotpSecret, hashRecoveryCode, makeRecoveryCodes, newTotpSecret, verifyTotp } from '../utils/totp.js';
 
 const router = Router();
@@ -290,13 +291,15 @@ router.post('/login', authLimiter, asyncHandler(async (req, res) => {
   if (user.accountStatus === 'PENDING') throw new HttpError(403, 'Your account is waiting for proprietor approval.', 'ACCOUNT_PENDING');
   if (user.accountStatus !== 'ACTIVE') throw new HttpError(403, 'This account cannot sign in. Contact your proprietor.', 'ACCOUNT_UNAVAILABLE');
 
+  if (user.role !== 'PROPRIETOR') verifyLocation(user.branch, req.body.location);
+
   if (user.mfaEnabledAt && user.mfaSecretEnc) {
     const challengeToken = randomBytes(32).toString('base64url');
     await prisma.mfaLoginChallenge.create({ data: { userId: user.id, tokenHash: hashSessionToken(challengeToken), expiresAt: new Date(Date.now() + 5 * 60_000) } });
     return res.json({ mfaRequired: true, challengeToken, expiresInSeconds: 300 });
   }
 
-  const { token } = await createSession(user.id);
+  const { token } = user.role === 'PROPRIETOR' ? await createSession(user.id) : await createLocatedSession(user.id);
   setSessionCookie(res, token);
   await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   res.json({ user: publicUser(user) });
@@ -314,6 +317,11 @@ router.post('/mfa/challenge/verify', mfaChallengeLimiter, asyncHandler(async (re
   if (!challenge || challenge.consumedAt || challenge.expiresAt <= now || challenge.attempts >= 5 || challenge.user.accountStatus !== 'ACTIVE' || !challenge.user.mfaSecretEnc) {
     throw new HttpError(401, 'The verification session expired. Sign in again.', 'MFA_CHALLENGE_EXPIRED');
   }
+  let branch;
+  if (challenge.user.role !== 'PROPRIETOR') {
+    branch = await prisma.branch.findUnique({ where: { id: challenge.user.branchId } });
+    verifyLocation(branch, req.body.location);
+  }
   const submitted = String(req.body.code).trim();
   let valid = false;
   if (/^\d{6}$/.test(submitted)) valid = verifyTotp(decryptTotpSecret(challenge.user.mfaSecretEnc), submitted);
@@ -330,7 +338,7 @@ router.post('/mfa/challenge/verify', mfaChallengeLimiter, asyncHandler(async (re
     data: { attempts: { increment: 1 }, ...(valid ? { consumedAt: now } : {}) },
   });
   if (!consumed.count || !valid) throw new HttpError(401, 'That verification code is invalid or expired.', 'INVALID_MFA_CODE');
-  const { token: sessionToken } = await createSession(challenge.userId);
+  const { token: sessionToken } = branch ? await createLocatedSession(challenge.userId) : await createSession(challenge.userId);
   setSessionCookie(res, sessionToken);
   await prisma.user.update({ where: { id: challenge.userId }, data: { lastLoginAt: now } });
   res.json({ user: publicUser(challenge.user) });
@@ -416,10 +424,11 @@ router.post('/sessions/revoke-others', asyncHandler(async (req, res) => {
 router.post('/logout', asyncHandler(async (req, res) => {
   const token = req.cookies?.[SESSION_COOKIE];
   if (token && token.length <= 128) {
-    await prisma.session.updateMany({
-      where: { tokenHash: hashSessionToken(token), revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
+    const session = await prisma.session.findUnique({ where: { tokenHash: hashSessionToken(token) } });
+    if (session && !session.revokedAt) {
+      if (session.locationVerifiedAt) await endLocationSession(session, 'SIGNED_OUT');
+      else await prisma.session.updateMany({ where: { id: session.id, revokedAt: null }, data: { revokedAt: new Date() } });
+    }
   }
   clearSessionCookie(res);
   res.status(204).end();

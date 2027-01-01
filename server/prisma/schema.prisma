@@ -115,6 +115,10 @@ model Branch {
   address   String?  @db.VarChar(255)
   isActive  Boolean  @default(true)
   isDefault Boolean  @default(false)
+  latitude  Float?
+  longitude Float?
+  geofenceRadiusMeters Int @default(100)
+  geofenceVersion Int @default(0)
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @db.Timestamptz(6)
 
@@ -203,11 +207,15 @@ model Session {
   tokenHash String    @unique @db.Char(64)
   expiresAt DateTime  @db.Timestamptz(6)
   revokedAt DateTime? @db.Timestamptz(6)
+  locationBranchId String? @db.Uuid
+  locationVersion Int?
+  locationVerifiedAt DateTime? @db.Timestamptz(6)
   createdAt DateTime  @default(now()) @db.Timestamptz(6)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, expiresAt])
+  @@index([locationVerifiedAt])
 }
 
 model MfaLoginChallenge {
@@ -278,6 +286,9 @@ model Attendance {
   workDate       DateTime  @db.Date
   checkInAt      DateTime  @db.Timestamptz(6)
   checkOutAt     DateTime? @db.Timestamptz(6)
+  locationCheckOut Boolean @default(false)
+  locationReviewRequired Boolean @default(false)
+  locationAwayMs Int @default(0)
   breakStartedAt DateTime? @db.Timestamptz(6)
   breakEndedAt   DateTime? @db.Timestamptz(6)
   createdAt      DateTime  @default(now()) @db.Timestamptz(6)

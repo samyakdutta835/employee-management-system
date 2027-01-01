@@ -12,6 +12,9 @@ const BRANCH_SELECT = {
   address: true,
   isActive: true,
   isDefault: true,
+  latitude: true,
+  longitude: true,
+  geofenceRadiusMeters: true,
   createdAt: true,
   updatedAt: true,
   _count: { select: { employees: true } },
@@ -167,6 +170,23 @@ router.patch('/:id', requireRole('PROPRIETOR'), asyncHandler(async (req, res) =>
     if (error.code === 'P2002') throw new HttpError(409, 'That branch code is already in use.', 'BRANCH_CODE_IN_USE');
     throw error;
   }
+}));
+
+router.patch('/:id/location', requireRole('PROPRIETOR'), asyncHandler(async (req, res) => {
+  validId(req.params.id, 'Branch id');
+  const { latitude, longitude, radiusMeters } = req.body ?? {};
+  if (!Number.isFinite(latitude) || Math.abs(latitude) > 90 || !Number.isFinite(longitude) || Math.abs(longitude) > 180
+    || !Number.isInteger(radiusMeters) || radiusMeters < 50 || radiusMeters > 1000) {
+    throw new HttpError(400, 'Provide valid latitude, longitude and a radius between 50 and 1,000 metres.');
+  }
+  const branch = await prisma.branch.findFirst({ where: { id: req.params.id, officeId: req.auth.user.officeId }, select: { id: true } });
+  if (!branch) throw new HttpError(404, 'Branch was not found.');
+  const updated = await prisma.$transaction(async (tx) => {
+    const result = await tx.branch.update({ where: { id: branch.id }, data: { latitude, longitude, geofenceRadiusMeters: radiusMeters, geofenceVersion: { increment: 1 } }, select: BRANCH_SELECT });
+    await tx.auditLog.create({ data: { actorId: req.auth.user.id, action: 'BRANCH_LOCATION_UPDATED', targetType: 'Branch', targetId: branch.id, details: { radiusMeters } } });
+    return result;
+  });
+  res.json({ branch: updated });
 }));
 
 router.patch('/employees/:employeeId/assignment', requireRole('PROPRIETOR'), asyncHandler(async (req, res) => {

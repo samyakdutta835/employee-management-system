@@ -1,5 +1,7 @@
 # SCTC Employee Management System
 
+For branch geofencing setup and session cleanup, see [Branch location attendance](docs/BRANCH-LOCATION-ATTENDANCE.md).
+
 A single-company employee management application with multiple branch locations, built with **PERN**, **JavaScript**, **Prisma**, and **Tailwind CSS**. Designed for an initial team of 25–40 employees.
 
 ## Stack

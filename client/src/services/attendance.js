@@ -1,3 +1,5 @@
+import { currentLocation } from './location.js';
+
 const configuredBaseUrl = (import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/+$/, '') ?? '');
 
 async function request(path, options = {}) {
@@ -39,7 +41,7 @@ export const attendanceApi = {
     const { query, signal } = queryString(options);
     return request(`/api/attendance/team${query}`, { signal });
   },
-  checkIn: () => request('/api/attendance/check-in', { method: 'POST', body: '{}' }),
+  checkIn: async () => request('/api/attendance/check-in', { method: 'POST', body: JSON.stringify({ location: await currentLocation() }) }),
   checkOut: () => request('/api/attendance/check-out', { method: 'POST', body: '{}' }),
   startBreak: () => request('/api/attendance/break/start', { method: 'POST', body: '{}' }),
   endBreak: () => request('/api/attendance/break/end', { method: 'POST', body: '{}' }),

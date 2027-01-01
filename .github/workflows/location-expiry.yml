@@ -1,0 +1,23 @@
+name: Expire unattended location sessions
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  expire:
+    if: vars.SCTC_LOCATION_EXPIRY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Expire stale sessions
+        env:
+          API_URL: ${{ vars.SCTC_API_URL }}
+          LOCATION_CRON_SECRET: ${{ secrets.LOCATION_CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          [[ "$API_URL" == https://* && ${#LOCATION_CRON_SECRET} -ge 32 ]]
+          curl --fail --silent --show-error --max-time 30 -X POST -H "Authorization: Bearer $LOCATION_CRON_SECRET" "${API_URL%/}/api/location/expire" > /dev/null

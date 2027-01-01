@@ -130,7 +130,7 @@ router.get('/export', asyncHandler(async (req, res) => {
       ...records.map((record) => {
         const elapsed = record.checkOutAt ? record.checkOutAt - record.checkInAt : 0;
         const breakMs = record.breakStartedAt && record.breakEndedAt ? record.breakEndedAt - record.breakStartedAt : 0;
-        const hours = record.checkOutAt ? Math.max(0, (elapsed - breakMs) / 3_600_000).toFixed(2) : '';
+        const hours = record.checkOutAt ? Math.max(0, (elapsed - breakMs - record.locationAwayMs) / 3_600_000).toFixed(2) : '';
         return [record.user.employeeCode, record.user.firstName, record.user.lastName, record.user.jobTitle, record.user.branch.name, dateKey(record.workDate), localTimestamp(record.checkInAt, office.timeZone), localTimestamp(record.breakStartedAt, office.timeZone), localTimestamp(record.breakEndedAt, office.timeZone), localTimestamp(record.checkOutAt, office.timeZone), hours];
       }),
     ];

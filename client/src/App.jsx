@@ -32,6 +32,8 @@ import ReportsPanel from './components/ReportsPanel.jsx';
 import BranchesPanel from './components/BranchesPanel.jsx';
 import PayrollPanel from './components/PayrollPanel.jsx';
 import AuditPanel from './components/AuditPanel.jsx';
+import LocationMonitor from './components/LocationMonitor.jsx';
+import DevelopmentLocationSettings from './components/DevelopmentLocationSettings.jsx';
 import { useTheme } from './context/ThemeContext.jsx';
 
 const sections = [
@@ -249,6 +251,13 @@ export default function App() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [apiRefreshKey, setApiRefreshKey] = useState(0);
   const [auth, setAuth] = useState({ loading: true, user: null, setupAvailable: false, officeName: 'SCTC' });
+  const [locationNotice, setLocationNotice] = useState('');
+  const onLocationEnded = useCallback((message) => {
+    setLocationNotice(message);
+    setAuth((current) => ({ ...current, user: null }));
+    setMobileOpen(false);
+    window.location.hash = 'overview';
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -291,15 +300,17 @@ export default function App() {
     return <main className="app-shell grid min-h-screen place-items-center text-slate-500 dark:text-slate-400"><span className="inline-flex items-center gap-2 text-sm"><span className="size-2 animate-pulse rounded-full bg-forest-600" /> Connecting securely to SCTC…</span></main>;
   }
   if (!auth.user) {
-    return <AuthScreen setupAvailable={auth.setupAvailable} officeName={auth.officeName} onAuthenticated={(user) => setAuth((current) => ({ ...current, user, setupAvailable: false }))} />;
+    return <AuthScreen setupAvailable={auth.setupAvailable} officeName={auth.officeName} locationNotice={locationNotice} onAuthenticated={(user) => { setLocationNotice(''); setAuth((current) => ({ ...current, user, setupAvailable: false })); }} />;
   }
 
   return (
     <div className="app-shell min-h-screen text-slate-900 antialiased transition-colors dark:text-slate-100">
+      {auth.user.role !== 'PROPRIETOR' && <LocationMonitor onEnded={onLocationEnded} />}
       <Sidebar activePage={activePage} onNavigate={closeMobileNav} onOpenProfile={navigateToProfile} mobileOpen={mobileOpen} onClose={closeMobileNav} user={auth.user} onSignOut={handleSignOut} />
       <div className="min-h-screen min-w-0 lg:pl-[268px]">
         <Header page={page} onOpenMenu={() => setMobileOpen(true)} onOpenProfile={navigateToProfile} theme={theme} onToggleTheme={toggleTheme} refreshKey={apiRefreshKey} onRetryApi={() => setApiRefreshKey((key) => key + 1)} user={auth.user} />
         <main className="min-w-0 px-4 pb-10 pt-5 sm:px-7 sm:pt-7 lg:px-9 lg:pt-8">
+          <DevelopmentLocationSettings compact />
           {activePage === 'overview' || !pages[activePage]
             ? <DashboardPanel user={auth.user} onNavigate={closeMobileNav} />
             : activePage === 'profile'

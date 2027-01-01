@@ -1,6 +1,7 @@
 import { prisma } from '../config/prisma.js';
 import { HttpError, asyncHandler } from '../utils/http.js';
 import { clearSessionCookie, hashSessionToken, SESSION_COOKIE } from '../utils/sessions.js';
+import { endLocationSession, locationSessionValid } from '../services/geofence.js';
 
 export const requireAuth = asyncHandler(async (req, res, next) => {
   const token = req.cookies?.[SESSION_COOKIE];
@@ -21,13 +22,20 @@ export const requireAuth = asyncHandler(async (req, res, next) => {
 
   if (!session || session.revokedAt || session.expiresAt <= new Date() || session.user.accountStatus !== 'ACTIVE') {
     if (session && !session.revokedAt) {
-      await prisma.session.update({ where: { id: session.id }, data: { revokedAt: new Date() } });
+      if (session.locationVerifiedAt) await endLocationSession(session, 'SESSION_EXPIRED');
+      else await prisma.session.update({ where: { id: session.id }, data: { revokedAt: new Date() } });
     }
     clearSessionCookie(res);
     throw new HttpError(401, 'Your session has expired. Please sign in again.', 'SESSION_EXPIRED');
   }
 
-  req.auth = { sessionId: session.id, user: session.user };
+  if (session.user.role !== 'PROPRIETOR' && !locationSessionValid(session, session.user)) {
+    await endLocationSession(session, 'LOCATION_SESSION_EXPIRED');
+    clearSessionCookie(res);
+    throw new HttpError(401, 'Your office location could not be verified. Sign in again at your branch.', 'LOCATION_SESSION_EXPIRED');
+  }
+
+  req.auth = { sessionId: session.id, user: session.user, session };
   next();
 });
 

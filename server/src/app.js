@@ -15,6 +15,7 @@ import notificationRoutes from './routes/notifications.js';
 import branchRoutes from './routes/branches.js';
 import payrollRoutes from './routes/payroll.js';
 import auditRoutes from './routes/audit.js';
+import locationRoutes from './routes/location.js';
 import { HttpError } from './utils/http.js';
 
 const app = express();
@@ -107,6 +108,7 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/branches', branchRoutes);
 app.use('/api/payroll', payrollRoutes);
 app.use('/api/audit', auditRoutes);
+app.use('/api/location', locationRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'Route not found' });

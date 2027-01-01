@@ -20,8 +20,8 @@ test('account, attendance, leave, payroll and audit workflows', { skip: !url }, 
     assert.equal(await prisma.user.count(), 0, 'Use a fresh disposable database');
     assert.equal(await prisma.office.count(), 0, 'Use a fresh disposable database');
     const office = await prisma.office.create({ data: { slug: 'main-office', name: 'Test office', timeZone: 'UTC', workingDays: [1, 2, 3, 4, 5, 6, 7] } });
-    const branch = await prisma.branch.create({ data: { officeId: office.id, code: 'MAIN', name: 'Test branch', isDefault: true } });
-    const otherBranch = await prisma.branch.create({ data: { officeId: office.id, code: 'OTHER', name: 'Other branch' } });
+    const branch = await prisma.branch.create({ data: { officeId: office.id, code: 'MAIN', name: 'Test branch', isDefault: true, latitude: 22.9, longitude: 88.4 } });
+    const otherBranch = await prisma.branch.create({ data: { officeId: office.id, code: 'OTHER', name: 'Other branch', latitude: 23, longitude: 88.5 } });
     const password = 'Test-only-Password!42';
     const passwordHash = await hashPassword(password);
     const owner = await prisma.user.create({ data: { officeId: office.id, branchId: branch.id, email: 'owner@example.test', firstName: 'Test', lastName: 'Owner', passwordHash, role: 'PROPRIETOR', accountStatus: 'ACTIVE' } });
@@ -36,7 +36,8 @@ test('account, attendance, leave, payroll and audit workflows', { skip: !url }, 
       return { status: response.status, data, headers: response.headers };
     }
     async function login(email) {
-      const result = await request('/api/auth/login', { method: 'POST', body: { email, password } });
+      const location = email === other.email ? { latitude: 23, longitude: 88.5, accuracy: 10 } : { latitude: 22.9, longitude: 88.4, accuracy: 10 };
+      const result = await request('/api/auth/login', { method: 'POST', body: { email, password, location } });
       assert.equal(result.status, 200);
       const cookie = result.headers.getSetCookie().find((value) => value.startsWith('worklance_session='))?.split(';')[0];
       assert.ok(cookie);
@@ -46,7 +47,7 @@ test('account, attendance, leave, payroll and audit workflows', { skip: !url }, 
     assert.equal((await request('/api/dashboard')).status, 401);
     assert.equal((await request('/api/auth/login', { method: 'POST', origin: 'https://untrusted.example', body: { email: owner.email, password } })).status, 403);
     const ownerCookie = await login(owner.email);
-    const employeeCookie = await login(employee.email);
+    let employeeCookie = await login(employee.email);
     const otherCookie = await login(other.email);
     assert.equal((await request('/api/audit', { cookie: employeeCookie })).status, 403);
     assert.equal((await request('/api/reports', { cookie: ownerCookie })).status, 200);
@@ -62,8 +63,16 @@ test('account, attendance, leave, payroll and audit workflows', { skip: !url }, 
     const approval = await request(`/api/approvals/accounts/${signup.data.user.id}/decision`, { method: 'POST', cookie: ownerCookie, body: { decision: 'approve', monthlySalary: '10000', dutyStart: '08:00' } });
     assert.equal(approval.status, 200);
     await login(email);
-    assert.equal((await request('/api/attendance/check-in', { method: 'POST', cookie: employeeCookie, body: {} })).status, 201);
-    assert.equal((await request('/api/attendance/check-in', { method: 'POST', cookie: employeeCookie, body: {} })).status, 409);
+    const location = { latitude: 22.9, longitude: 88.4, accuracy: 10 };
+    assert.equal((await request('/api/auth/login', { method: 'POST', body: { email: employee.email, password } })).data.code, 'LOCATION_REQUIRED');
+    assert.equal((await request('/api/attendance/check-in', { method: 'POST', cookie: employeeCookie, body: { location } })).status, 201);
+    assert.equal((await request('/api/attendance/check-in', { method: 'POST', cookie: employeeCookie, body: { location } })).status, 409);
+    assert.equal((await request('/api/location/heartbeat', { method: 'POST', cookie: employeeCookie, body: { location: { latitude: 23, longitude: 88.4, accuracy: 10 } } })).status, 401);
+    assert.equal((await request('/api/auth/me', { cookie: employeeCookie })).status, 401);
+    employeeCookie = await login(employee.email);
+    const resumed = await request('/api/attendance/check-in', { method: 'POST', cookie: employeeCookie, body: { location } });
+    assert.equal(resumed.status, 200);
+    assert.equal(resumed.data.attendance.locationReviewRequired, true);
     const leave = await request('/api/leave/requests', { method: 'POST', cookie: employeeCookie, body: { type: 'UNPAID', startDate: '2099-01-05', endDate: '2099-01-05', reason: 'Test request' } });
     assert.equal(leave.status, 201);
     assert.equal((await request(`/api/leave/team/${leave.data.request.id}/decision`, { method: 'PATCH', cookie: ownerCookie, body: { decision: 'approve' } })).status, 200);
@@ -98,6 +107,12 @@ test('account, attendance, leave, payroll and audit workflows', { skip: !url }, 
     assert.equal((await request('/api/employees/me/export')).status, 401);
     assert.equal((await request('/api/auth/logout', { method: 'POST', cookie: employeeCookie, body: {} })).status, 204);
     assert.equal((await request('/api/auth/me', { cookie: employeeCookie })).status, 401);
+    const branchLocationPath = `/api/branches/${otherBranch.id}/location`;
+    const branchLocation = { latitude: 23, longitude: 88.5, radiusMeters: 100 };
+    assert.equal((await request(branchLocationPath, { method: 'PATCH', cookie: otherCookie, body: branchLocation })).status, 403);
+    assert.equal((await request(branchLocationPath, { method: 'PATCH', cookie: ownerCookie, body: { ...branchLocation, radiusMeters: 1 } })).status, 400);
+    assert.equal((await request(branchLocationPath, { method: 'PATCH', cookie: ownerCookie, body: branchLocation })).status, 200);
+    assert.equal((await request('/api/auth/me', { cookie: otherCookie })).status, 401);
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));
     await prisma.$disconnect();

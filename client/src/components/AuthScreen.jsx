@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { ArrowRight, BadgeCheck, Building2, Eye, EyeOff, KeyRound, ShieldCheck, UsersRound } from 'lucide-react';
 import { authApi } from '../services/auth.js';
+import { currentLocation } from '../services/location.js';
+import DevelopmentLocationSettings from './DevelopmentLocationSettings.jsx';
 
 const inputClass = 'h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-forest-500 focus:ring-4 focus:ring-forest-500/10 dark:border-white/10 dark:bg-[#090a0a] dark:text-white dark:focus:border-forest-300 dark:focus:ring-forest-300/10';
 const newPasswordPattern = '(?=.*[A-Z])(?=.*[^A-Za-z0-9\\s]).{8,128}';
@@ -43,7 +45,7 @@ function PendingNotice({ email, onBack }) {
   );
 }
 
-export default function AuthScreen({ setupAvailable, officeName, onAuthenticated }) {
+export default function AuthScreen({ setupAvailable, officeName, onAuthenticated, locationNotice }) {
   const [mode, setMode] = useState(setupAvailable ? 'setup' : 'login');
   const [pendingEmail, setPendingEmail] = useState('');
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', emailOtp: '', phone: '', jobTitle: '', gender: '', dateOfBirth: '', password: '', confirmPassword: '', setupToken: '' });
@@ -53,7 +55,7 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(locationNotice || '');
   const [loading, setLoading] = useState(false);
   const isSignup = mode === 'signup';
   const isSetup = mode === 'setup';
@@ -128,9 +130,17 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
           setPendingEmail(form.email.trim());
         }
       } else {
-        const result = mfaChallenge
-          ? await authApi.verifyMfa(mfaChallenge, form.emailOtp)
-          : await authApi.login({ email: form.email, password: form.password });
+        const signIn = (location) => mfaChallenge
+          ? authApi.verifyMfa(mfaChallenge, form.emailOtp, location)
+          : authApi.login({ email: form.email, password: form.password, ...(location ? { location } : {}) });
+        let result;
+        try { result = await signIn(); }
+        catch (error) {
+          if (error.code !== 'LOCATION_REQUIRED') throw error;
+          setNotice('Checking your location. This can take up to 20 seconds.');
+          try { result = await signIn(await currentLocation()); }
+          finally { setNotice(''); }
+        }
         if (result.mfaRequired) {
           setMfaChallenge(result.challengeToken);
           setForm((current) => ({ ...current, emailOtp: '' }));
@@ -210,6 +220,7 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
             </div>
 
             <form onSubmit={submit} className="space-y-4">
+              {mode === 'login' && <p className="rounded-xl border border-slate-200 p-3 text-xs leading-5 text-slate-600 dark:border-white/10 dark:text-slate-300">Staff sign-in requires a verified location at your assigned branch. Attendance starts automatically on a scheduled work day. SCTC retries brief GPS interruptions and checks you out when you leave the branch area.</p>}
               {isSetup && <div className="rounded-xl border border-copper-300/60 bg-copper-50/50 p-3.5 text-xs leading-5 text-slate-600 dark:border-copper-300/15 dark:bg-copper-300/[0.05] dark:text-slate-300"><div className="flex items-center gap-2 font-semibold text-slate-800 dark:text-white"><KeyRound size={14} /> Setup key required</div><p className="mt-1.5">Copy <code className="rounded bg-black/[0.05] px-1 dark:bg-white/10">PROPRIETOR_SETUP_TOKEN</code> from your private <code className="rounded bg-black/[0.05] px-1 dark:bg-white/10">server/.env</code> file.</p></div>}
               {(isSetup || isSignup) && <div className="grid gap-3 sm:grid-cols-2"><Field label="First name" name="firstName" autoComplete="given-name" maxLength={80} value={form.firstName} onChange={setField} required /><Field label="Last name" name="lastName" autoComplete="family-name" maxLength={80} value={form.lastName} onChange={setField} required /></div>}
               {isSetup && <Field label="Proprietor setup key" name="setupToken" type="password" autoComplete="off" value={form.setupToken} onChange={setField} required />}
@@ -226,6 +237,7 @@ export default function AuthScreen({ setupAvailable, officeName, onAuthenticated
               {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-xs leading-5 text-emerald-800 dark:border-emerald-300/15 dark:bg-emerald-300/[0.06] dark:text-emerald-200">{notice}</p>}
               <button type="submit" disabled={loading} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest-900 px-4 text-sm font-semibold text-white shadow-md shadow-forest-900/15 transition hover:bg-forest-950 disabled:cursor-wait disabled:opacity-60 dark:bg-forest-300 dark:text-[#10221f] dark:hover:bg-forest-200">{loading ? 'Please wait…' : isSetup ? 'Create proprietor account' : isSignup ? signupOtpRequested ? 'Verify email & send request' : 'Send verification code' : isForgot ? isReset ? 'Save new password' : 'Send reset code' : mfaChallenge ? 'Verify and sign in' : 'Sign in'} <ArrowRight size={15} /></button>
             </form>
+            {mode === 'login' && <div className="mt-4"><DevelopmentLocationSettings /></div>}
 
             {(isForgot || isReset) && <div className="mt-6 border-t border-slate-100 pt-5 text-center text-xs text-slate-500 dark:border-white/10 dark:text-slate-400"><button type="button" onClick={() => changeMode('login')} className="font-semibold text-forest-900 hover:underline dark:text-forest-200">Back to sign in</button></div>}
             {!isSetup && !isForgot && !isReset && <div className="mt-6 border-t border-slate-100 pt-5 text-center text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">{isSignup ? 'Already approved?' : 'New to this workspace?'} <button type="button" onClick={() => changeMode(isSignup ? 'login' : 'signup')} className="font-semibold text-forest-900 hover:underline dark:text-forest-200">{isSignup ? 'Sign in' : 'Request an account'}</button></div>}
